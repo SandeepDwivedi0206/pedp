@@ -71,10 +71,17 @@ if [[ ! -f "${SOURCE_JMX}" ]]; then
   exit 1
 fi
 
-# Generate unique run ID and dedicated output directory
-TIMESTAMP="$(date -u +%Y%m%d-%H%M%S)"
-RAND_SUFFIX="$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n' | cut -c1-6)"
-RUN_ID="${SCENARIO}-${TIMESTAMP}-${RAND_SUFFIX}"
+# Generate unique run ID and dedicated output directory (or honor validated caller-supplied RUN_ID)
+if [[ -n "${RUN_ID:-}" ]]; then
+  if [[ ! "${RUN_ID}" =~ ^[a-zA-Z0-9_-]{3,80}$ ]]; then
+    echo "[pedp-jmeter] ERROR: Invalid RUN_ID '${RUN_ID}'" >&2
+    exit 2
+  fi
+else
+  TIMESTAMP="$(date -u +%Y%m%d-%H%M%S)"
+  RAND_SUFFIX="$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n' | cut -c1-6)"
+  RUN_ID="${SCENARIO}-${TIMESTAMP}-${RAND_SUFFIX}"
+fi
 RUN_DIR="${RESULTS_BASE_DIR}/${RUN_ID}"
 JTL_FILE="${RUN_DIR}/results.jtl"
 HTML_DIR="${RUN_DIR}/html-report"
@@ -133,14 +140,18 @@ for ARG in "$@"; do
   fi
 done
 
-# Datadog Backend Listener graceful handling (never write API key to tracked files or logs)
+# Datadog Backend Listener graceful handling (never write API key to tracked files, logs, or CLI argv)
 EFFECTIVE_JMX="${SOURCE_JMX}"
 TEMP_JMX=""
+TEMP_SECRET_PROPS=""
 DD_MODE="local-fallback"
 
 cleanup() {
   if [[ -n "${TEMP_JMX}" && -f "${TEMP_JMX}" ]]; then
     rm -f "${TEMP_JMX}"
+  fi
+  if [[ -n "${TEMP_SECRET_PROPS}" && -f "${TEMP_SECRET_PROPS}" ]]; then
+    rm -f "${TEMP_SECRET_PROPS}"
   fi
 }
 trap cleanup EXIT
@@ -148,6 +159,9 @@ trap cleanup EXIT
 if [[ "${DD_JMETER_ENABLED}" != "false" && -n "${DD_API_KEY:-}" ]]; then
   DD_MODE="datadog-backend-listener"
   TEMP_JMX="$(mktemp /tmp/pedp-plan-XXXXXX.jmx)"
+  TEMP_SECRET_PROPS="$(mktemp /tmp/pedp-dd-XXXXXX.properties)"
+  chmod 600 "${TEMP_SECRET_PROPS}"
+  printf 'DD_API_KEY=%s\n' "${DD_API_KEY}" > "${TEMP_SECRET_PROPS}"
   # Enable only the Datadog Backend Listener in the ephemeral execution copy
   sed 's/testname="Datadog Backend Listener" enabled="false"/testname="Datadog Backend Listener" enabled="true"/' \
     "${SOURCE_JMX}" > "${TEMP_JMX}"
@@ -178,25 +192,23 @@ STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 START_EPOCH="$(date -u +%s)"
 
 set +e
+EXTRA_PROP_FILES=()
 if [[ "${DD_MODE}" == "datadog-backend-listener" ]]; then
-  # Pass DD_API_KEY directly without echoing it
-  jmeter -n \
-    -t "${EFFECTIVE_JMX}" \
-    -l "${JTL_FILE}" \
-    -j "${LOG_FILE}" \
-    -e -o "${HTML_DIR}" \
-    "${JMETER_PROPS[@]}" \
-    "-JDD_API_KEY=${DD_API_KEY}"
-  JMETER_EXIT=$?
-else
-  jmeter -n \
-    -t "${EFFECTIVE_JMX}" \
-    -l "${JTL_FILE}" \
-    -j "${LOG_FILE}" \
-    -e -o "${HTML_DIR}" \
-    "${JMETER_PROPS[@]}"
-  JMETER_EXIT=$?
+  EXTRA_PROP_FILES+=("-q" "${TEMP_SECRET_PROPS}")
 fi
+if [[ -n "${CUSTOM_SECRET_PROPS_FILE:-}" && -f "${CUSTOM_SECRET_PROPS_FILE}" ]]; then
+  EXTRA_PROP_FILES+=("-q" "${CUSTOM_SECRET_PROPS_FILE}")
+fi
+
+# Pass secrets via 0600 temporary properties files (-q) rather than CLI argv
+jmeter -n \
+  -t "${EFFECTIVE_JMX}" \
+  -l "${JTL_FILE}" \
+  -j "${LOG_FILE}" \
+  -e -o "${HTML_DIR}" \
+  "${EXTRA_PROP_FILES[@]}" \
+  "${JMETER_PROPS[@]}"
+JMETER_EXIT=$?
 set -e
 
 ENDED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

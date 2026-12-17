@@ -10,11 +10,15 @@ import BottleneckAnalysisSection from './components/BottleneckAnalysisSection';
 import BottleneckControlsPanel from './components/BottleneckControlsPanel';
 import TestHistorySection from './components/TestHistorySection';
 import AppConfigPanel from './components/AppConfigPanel';
+import ObservabilityDashboard from './components/observability/ObservabilityDashboard';
+import PerformanceIntelligenceDashboard from './components/intelligence/PerformanceIntelligenceDashboard';
 
 const TABS = [
   { id: 'all', label: 'Executive Overview', icon: 'grid' },
   { id: 'apps', label: 'Configure Applications', icon: 'sliders' },
   { id: 'runner', label: 'Live Test Runner', icon: 'play' },
+  { id: 'observability', label: 'Observability & APM', icon: 'activity' },
+  { id: 'intelligence', label: 'Performance Intelligence', icon: 'shield' },
   { id: 'api', label: 'API Performance', icon: 'zap' },
   { id: 'trends', label: 'Live Trends', icon: 'activity' },
   { id: 'infra', label: 'Infrastructure & DB', icon: 'server' },
@@ -369,6 +373,26 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'observability' && (
+            <ObservabilityDashboard
+              apps={apps}
+              runs={runs}
+              selectedRunId={selectedRunId}
+              onSelectRun={(id) => setSelectedRunId(id)}
+              adminToken={adminToken}
+            />
+          )}
+
+          {activeTab === 'intelligence' && (
+            <PerformanceIntelligenceDashboard
+              apps={apps}
+              runs={runs}
+              selectedRunId={selectedRunId}
+              onSelectRun={(id) => setSelectedRunId(id)}
+              adminToken={adminToken}
+            />
+          )}
+
           {(activeTab === 'all' || activeTab === 'runner') && (
             <ExecutiveOverview activeRun={activeRun} selectedRun={selectedRun} metrics={metrics} />
           )}
@@ -402,7 +426,7 @@ export default function App() {
 
           {(activeTab === 'all' || activeTab === 'bottlenecks') && (
             <>
-              <BottleneckAnalysisSection selectedRun={selectedRun} metrics={metrics} />
+              <BottleneckAnalysisSection selectedRun={selectedRun} />
               <BottleneckControlsPanel adminToken={adminToken} onStateChanged={fetchDashboardData} />
             </>
           )}

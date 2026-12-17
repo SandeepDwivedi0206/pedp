@@ -137,11 +137,13 @@ export default function TestHistorySection({ runs, selectedRunId, onSelectRun })
                       <td>
                         <span
                           className={`pill ${
-                            run.status === 'completed'
+                            String(run.status || '').toUpperCase() === 'COMPLETED'
                               ? 'pill-ok'
-                              : run.status === 'running'
+                              : ['RUNNING', 'QUEUED', 'STARTING', 'STOPPING'].includes(
+                                    String(run.status || '').toUpperCase()
+                                  )
                                 ? 'pill-info'
-                                : run.status === 'cancelled'
+                                : String(run.status || '').toUpperCase() === 'CANCELLED'
                                   ? 'pill-warn'
                                   : 'pill-danger'
                           }`}
@@ -149,13 +151,19 @@ export default function TestHistorySection({ runs, selectedRunId, onSelectRun })
                           {run.status}
                         </span>
                       </td>
-                      <td>{s ? s.totalRequests.toLocaleString() : run.progress?.completedRequests ?? '—'}</td>
-                      <td>{s ? s.avgResponseTimeMs : '—'}</td>
-                      <td style={{ fontWeight: 700 }}>{s ? s.p95ResponseTimeMs : '—'}</td>
-                      <td>{s ? s.p99ResponseTimeMs : '—'}</td>
-                      <td>{s ? `${s.throughputRps} req/s` : '—'}</td>
+                      <td>
+                        {s && s.totalRequests !== null && s.totalRequests !== undefined
+                          ? s.totalRequests.toLocaleString()
+                          : run.progress?.completedRequests ?? '—'}
+                      </td>
+                      <td>{s && s.avgResponseTimeMs !== null ? s.avgResponseTimeMs : '—'}</td>
+                      <td style={{ fontWeight: 700 }}>
+                        {s && s.p95ResponseTimeMs !== null ? s.p95ResponseTimeMs : '—'}
+                      </td>
+                      <td>{s && s.p99ResponseTimeMs !== null ? s.p99ResponseTimeMs : '—'}</td>
+                      <td>{s && s.throughputRps !== null ? `${s.throughputRps} req/s` : '—'}</td>
                       <td className={s && s.errorRatePct > 1 ? 'delta-bad' : 'delta-good'}>
-                        {s ? `${s.errorRatePct}%` : '—'}
+                        {s && s.errorRatePct !== null ? `${s.errorRatePct}%` : '—'}
                       </td>
                       <td style={{ color: '#94a3b8', fontSize: '12px' }}>
                         {run.dataSource || 'measured-jmeter-jtl'}

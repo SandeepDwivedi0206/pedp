@@ -81,6 +81,9 @@ services:
       JMETER_RESULTS_DIR: /app/jmeter-results
       PEDP_ANALYSIS_DIR: /app/analysis
       PEDP_REPORTS_DIR: /app/reports
+      PEDP_MIGRATIONS_DIR: /app/database/migrations
+      PEDP_MAX_CONCURRENT_RUNS: ${PEDP_MAX_CONCURRENT_RUNS:-1}
+      PEDP_AUTO_MIGRATE_ON_STARTUP: ${PEDP_AUTO_MIGRATE_ON_STARTUP:-true}
       ENABLE_BOTTLENECK_SIMULATION: ${ENABLE_BOTTLENECK_SIMULATION:-true}
       CACHE_ENABLED: ${CACHE_ENABLED:-false}
       CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-30}
@@ -104,6 +107,7 @@ services:
     volumes:
       - ./jmeter/results:/app/jmeter-results
       - ./analysis:/app/analysis:ro
+      - ./database/migrations:/app/database/migrations:ro
       - ./reports:/app/reports
     depends_on:
       postgres:

@@ -12,8 +12,12 @@ function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
+  if (config.security.trustProxy) {
+    app.set('trust proxy', config.security.trustProxy);
+  }
   app.use(helmet());
   app.use(cors({ origin: config.security.corsOrigin }));
+  app.use('/api/datasets', express.json({ limit: '8mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(metricsCollector.middleware());
 

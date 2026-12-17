@@ -240,13 +240,27 @@ function detectHighOutliers(values = [], threshold = MAD_OUTLIER_THRESHOLD) {
   return outliers;
 }
 
+function resolveBucketLabel(point) {
+  if (!point || typeof point !== 'object') return null;
+  if (point.bucket !== undefined && point.bucket !== null && point.bucket !== '') {
+    return point.bucket;
+  }
+  if (point.timestamp !== undefined && point.timestamp !== null && point.timestamp !== '') {
+    return point.timestamp;
+  }
+  if (point.offsetSec !== undefined && point.offsetSec !== null) {
+    return `+${point.offsetSec}s`;
+  }
+  return null;
+}
+
 function detectLatencySpikes(timeSeries = [], metric = 'p95ResponseTimeMs') {
   const points = Array.isArray(timeSeries) ? timeSeries : [];
   const values = points.map((p) => p?.[metric]);
   const med = median(values);
 
   return detectHighOutliers(values).map((o) => ({
-    bucket: points[o.index]?.bucket ?? null,
+    bucket: resolveBucketLabel(points[o.index]),
     index: o.index,
     value: o.value,
     medianMs: round(med),
@@ -277,7 +291,7 @@ function detectSaturationKnee(timeSeries = [], { metric = 'p95ResponseTimeMs', f
     metric,
     kneeFactor: factor,
     baselineValueMs: round(baseline),
-    kneeBucket: knee.bucket ?? null,
+    kneeBucket: resolveBucketLabel(knee),
     activeThreadsAtKnee: knee.activeThreads ?? null,
     observedValueMs: round(knee[metric]),
     peakThroughputBeforeKneeRps: round(
@@ -385,7 +399,7 @@ function analyzePerformance({
   }
 
   // 1. Overall P95 Response Time
-  if (summary.p95ResponseTimeMs > thresholds.p95ResponseTimeMs) {
+  if (toFiniteOrNull(summary.p95ResponseTimeMs) !== null && summary.p95ResponseTimeMs > thresholds.p95ResponseTimeMs) {
     findings.push({
       id: 'p95-threshold-exceeded',
       severity: 'critical',
@@ -405,7 +419,7 @@ function analyzePerformance({
   }
 
   // 2. Overall P99 Tail Latency
-  if (summary.p99ResponseTimeMs > thresholds.p99ResponseTimeMs) {
+  if (toFiniteOrNull(summary.p99ResponseTimeMs) !== null && summary.p99ResponseTimeMs > thresholds.p99ResponseTimeMs) {
     findings.push({
       id: 'p99-tail-latency',
       severity: 'warning',
@@ -425,7 +439,7 @@ function analyzePerformance({
   }
 
   // 3. Error Rate Evaluation
-  if (summary.errorRatePct > thresholds.errorRatePct) {
+  if (toFiniteOrNull(summary.errorRatePct) !== null && summary.errorRatePct > thresholds.errorRatePct) {
     findings.push({
       id: 'error-rate-exceeded',
       severity: 'critical',

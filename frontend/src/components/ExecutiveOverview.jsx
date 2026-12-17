@@ -1,10 +1,11 @@
 import React from 'react';
 
 function statusPillClass(status) {
-  if (status === 'running' || status === 'queued') return 'pill-info';
-  if (status === 'completed') return 'pill-ok';
-  if (status === 'cancelled') return 'pill-warn';
-  if (status === 'failed') return 'pill-danger';
+  const s = String(status || '').toUpperCase();
+  if (s === 'RUNNING' || s === 'QUEUED' || s === 'STARTING' || s === 'STOPPING') return 'pill-info';
+  if (s === 'COMPLETED') return 'pill-ok';
+  if (s === 'CANCELLED') return 'pill-warn';
+  if (s === 'FAILED') return 'pill-danger';
   return 'pill';
 }
 

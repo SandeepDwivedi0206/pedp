@@ -43,5 +43,10 @@ RUN java -version \
   && node -v \
   && ls -lh "${JMETER_HOME}/lib/ext/jmeter-datadog-backend-listener-${DD_JMETER_PLUGIN_VERSION}.jar"
 
+# Drop root privileges — reuse non-root `node` (UID 1000) matching backend container
+RUN chown -R node:node /jmeter "${JMETER_HOME}"
+
+USER node
+
 ENTRYPOINT ["/usr/local/bin/pedp-jmeter-entrypoint"]
 CMD ["smoke"]

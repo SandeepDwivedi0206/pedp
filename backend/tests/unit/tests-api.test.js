@@ -1,10 +1,116 @@
-const { describe, it } = require('node:test');
+const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const request = require('supertest');
 const app = require('../../src/app');
 const config = require('../../src/config/env');
 
+function seedFixtureRuns(rootDir) {
+  const runs = [
+    {
+      runId: 'smoke_20260101_100000',
+      scenario: 'smoke',
+      baseTs: 1767261600000,
+      latencies: [18, 22, 25, 30, 35, 28, 24, 21, 19, 26],
+    },
+    {
+      runId: 'load_20260101_110000',
+      scenario: 'load',
+      baseTs: 1767265200000,
+      latencies: [42, 48, 55, 62, 70, 58, 52, 49, 45, 64],
+    },
+  ];
+
+  for (const run of runs) {
+    const dir = path.join(rootDir, run.runId);
+    fs.mkdirSync(dir, { recursive: true });
+    const header =
+      'timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect';
+    const lines = [header];
+    run.latencies.forEach((ms, idx) => {
+      const ts = run.baseTs + idx * 1000;
+      const label = idx % 2 === 0 ? 'GET /api/claims' : 'GET /api/payments';
+      lines.push(`${ts},${ms},${label},200,OK,vu-1,text,true,,512,0,2,2,,${ms},0,1`);
+    });
+    fs.writeFileSync(path.join(dir, 'results.jtl'), `${lines.join('\n')}\n`, 'utf8');
+    const sorted = [...run.latencies].sort((a, b) => a - b);
+    const avg = Math.round(run.latencies.reduce((a, b) => a + b, 0) / run.latencies.length);
+    const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+    const p99 = sorted[sorted.length - 1];
+    fs.writeFileSync(
+      path.join(dir, 'run-metadata.json'),
+      JSON.stringify(
+        {
+          runId: run.runId,
+          scenario: run.scenario,
+          status: 'completed',
+          startedAt: new Date(run.baseTs).toISOString(),
+          endedAt: new Date(run.baseTs + 10000).toISOString(),
+          config: { users: 2, rampUp: 1, duration: 10 },
+          summary: {
+            totalRequests: run.latencies.length,
+            errorCount: 0,
+            errorRatePercent: 0,
+            avgResponseTimeMs: avg,
+            p95ResponseTimeMs: p95,
+            p99ResponseTimeMs: p99,
+            throughputRps: 1.0,
+          },
+          endpoints: [
+            {
+              label: 'GET /api/claims',
+              requests: 5,
+              errorCount: 0,
+              errorRatePercent: 0,
+              avgResponseTimeMs: avg,
+              p95ResponseTimeMs: p95,
+              p99ResponseTimeMs: p99,
+              throughputRps: 0.5,
+            },
+            {
+              label: 'GET /api/payments',
+              requests: 5,
+              errorCount: 0,
+              errorRatePercent: 0,
+              avgResponseTimeMs: avg,
+              p95ResponseTimeMs: p95,
+              p99ResponseTimeMs: p99,
+              throughputRps: 0.5,
+            },
+          ],
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+  }
+}
+
 describe('Test Execution & History API (Sprint 4)', () => {
+  let tempResultsDir;
+  let previousResultsDir;
+
+  before(() => {
+    previousResultsDir = process.env.JMETER_RESULTS_DIR;
+    tempResultsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pedp-tests-api-'));
+    seedFixtureRuns(tempResultsDir);
+    process.env.JMETER_RESULTS_DIR = tempResultsDir;
+  });
+
+  after(() => {
+    if (previousResultsDir === undefined) {
+      delete process.env.JMETER_RESULTS_DIR;
+    } else {
+      process.env.JMETER_RESULTS_DIR = previousResultsDir;
+    }
+    if (tempResultsDir && fs.existsSync(tempResultsDir)) {
+      fs.rmSync(tempResultsDir, { recursive: true, force: true });
+    }
+  });
+
   it('GET /api/tests/scenarios returns all 6 allowlisted performance scenarios', async () => {
     const res = await request(app).get('/api/tests/scenarios');
     assert.equal(res.status, 200);

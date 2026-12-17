@@ -1,5 +1,6 @@
 const config = require('../config/env');
 const { AppError } = require('../utils/errors');
+const { redactSensitiveText } = require('../security/targetPolicy');
 
 function notFoundHandler(req, res) {
   res.status(404).json({
@@ -53,18 +54,20 @@ function errorHandler(err, req, res, _next) {
     const payload = {
       error: {
         code: err.code,
-        message: err.message,
+        message: redactSensitiveText(err.message),
       },
     };
     if (err.details) {
-      payload.error.details = err.details;
+      payload.error.details = Array.isArray(err.details)
+        ? err.details.map((d) => redactSensitiveText(d))
+        : err.details;
     }
     return res.status(err.statusCode).json(payload);
   }
 
   // Unexpected internal error
   if (config.nodeEnv !== 'test') {
-    console.error('[error]', err && err.message ? err.message : err);
+    console.error('[error]', redactSensitiveText(err && err.message ? err.message : err));
   }
 
   return res.status(500).json({
@@ -73,7 +76,7 @@ function errorHandler(err, req, res, _next) {
       message:
         config.nodeEnv === 'production'
           ? 'An unexpected error occurred'
-          : err?.message || 'An unexpected error occurred',
+          : redactSensitiveText(err?.message || 'An unexpected error occurred'),
     },
   });
 }
