@@ -31,7 +31,8 @@ export default function AppConfigPanel({ apps, adminToken, onAppsChanged, onSele
     setDescription(app.description || '');
     setBaseUrl(app.baseUrl);
     setHealthPath(app.healthPath || '/health');
-    setAuthHeader(app.headers?.Authorization || '');
+    // Credentials are never returned by the API; leave blank on edit to preserve existing token
+    setAuthHeader('');
     setEndpoints(
       (app.endpoints || []).map((ep) => ({
         label: ep.label || '',
@@ -277,7 +278,11 @@ export default function AppConfigPanel({ apps, adminToken, onAppsChanged, onSele
               <input
                 id="app-auth"
                 type="password"
-                placeholder="Bearer <staging-token>"
+                placeholder={
+                  editingId
+                    ? 'Leave blank to keep existing token, or enter new token / env:VAR_NAME'
+                    : 'Bearer <staging-token> or env:STAGING_AUTH_TOKEN'
+                }
                 value={authHeader}
                 onChange={(e) => setAuthHeader(e.target.value)}
               />

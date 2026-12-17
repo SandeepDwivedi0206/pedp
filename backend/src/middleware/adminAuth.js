@@ -1,29 +1,15 @@
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const config = require('../config/env');
-
-const MAX_AUDIT_ENTRIES = 200;
-const auditLog = [];
-
-function recordAuditEvent({ action, actor = 'dashboard-admin', ip = '', details = {}, outcome = 'allowed' }) {
-  const entry = {
-    id: crypto.randomBytes(6).toString('hex'),
-    timestamp: new Date().toISOString(),
-    action,
-    actor,
-    ip: String(ip || '').slice(0, 64),
-    outcome,
-    details,
-  };
-  if (auditLog.length >= MAX_AUDIT_ENTRIES) {
-    auditLog.shift();
-  }
-  auditLog.push(entry);
-  return entry;
-}
+const {
+  recordAuditEvent,
+  recordAuditEventAsync,
+  getMemoryAuditLog,
+  queryAuditEvents,
+} = require('../persistence/auditRepository');
 
 function getAuditLog() {
-  return [...auditLog].reverse();
+  return getMemoryAuditLog();
 }
 
 function safeCompareTokens(provided, expected) {
@@ -77,5 +63,7 @@ module.exports = {
   requireAdminToken,
   createManagementRateLimiter,
   recordAuditEvent,
+  recordAuditEventAsync,
   getAuditLog,
+  queryAuditEvents,
 };

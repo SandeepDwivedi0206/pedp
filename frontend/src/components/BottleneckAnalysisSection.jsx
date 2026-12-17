@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiClient, buildExecutiveReportUrl } from '../api/client';
 
 const VERDICT_META = {
@@ -7,7 +7,13 @@ const VERDICT_META = {
   FAIL: { cls: 'pill-danger', label: 'VERDICT: FAIL' },
 };
 
-export default function BottleneckAnalysisSection({ selectedRun, metrics }) {
+const TERMINAL_STATUSES = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
+
+function isTerminalRunStatus(status) {
+  return TERMINAL_STATUSES.has(String(status || '').toUpperCase());
+}
+
+export default function BottleneckAnalysisSection({ selectedRun }) {
   const [thresholds, setThresholds] = useState({
     p95ResponseTimeMs: 1000,
     p99ResponseTimeMs: 2500,
@@ -20,20 +26,39 @@ export default function BottleneckAnalysisSection({ selectedRun, metrics }) {
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+
+  // Cache completed-run analysis results by (runId + status + thresholds) to avoid repeated API & LLM calls
+  const analysisCacheRef = useRef(new Map());
+
+  const runId = selectedRun?.runId || '';
+  const runStatus = String(selectedRun?.status || '').toUpperCase();
+  const isCompletedRun = isTerminalRunStatus(runStatus);
 
   useEffect(() => {
-    if (!selectedRun?.runId) {
+    if (!runId) {
       setAnalysis(null);
-      return;
+      return undefined;
+    }
+
+    const cacheKey = `${runId}|${runStatus}|${thresholds.p95ResponseTimeMs}|${thresholds.p99ResponseTimeMs}|${thresholds.errorRatePct}|${thresholds.dbQueryP95Ms}|${thresholds.cpuWarningPct}|${thresholds.memoryWarningPct}`;
+
+    if (isCompletedRun && refreshNonce === 0 && analysisCacheRef.current.has(cacheKey)) {
+      setAnalysis(analysisCacheRef.current.get(cacheKey));
+      setError(null);
+      return undefined;
     }
 
     let cancelled = false;
     const timer = setTimeout(() => {
       setLoading(true);
       apiClient
-        .analyzeRun(selectedRun.runId, thresholds)
+        .analyzeRun(runId, thresholds)
         .then((res) => {
           if (!cancelled) {
+            if (isCompletedRun) {
+              analysisCacheRef.current.set(cacheKey, res.data);
+            }
             setAnalysis(res.data);
             setError(null);
           }
@@ -51,14 +76,16 @@ export default function BottleneckAnalysisSection({ selectedRun, metrics }) {
       clearTimeout(timer);
     };
   }, [
-    selectedRun?.runId,
+    runId,
+    runStatus,
+    isCompletedRun,
+    refreshNonce,
     thresholds.p95ResponseTimeMs,
     thresholds.p99ResponseTimeMs,
     thresholds.errorRatePct,
     thresholds.dbQueryP95Ms,
     thresholds.cpuWarningPct,
     thresholds.memoryWarningPct,
-    metrics?.timestamp,
   ]);
 
   const verdict = analysis?.verdict || 'PASS';
@@ -81,6 +108,15 @@ export default function BottleneckAnalysisSection({ selectedRun, metrics }) {
           {selectedRun?.runId && (
             <>
               <span className={`pill ${verdictMeta.cls}`}>{verdictMeta.label}</span>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ padding: '5px 10px', fontSize: '12px' }}
+                disabled={loading}
+                onClick={() => setRefreshNonce((n) => n + 1)}
+              >
+                {loading ? 'Analyzing…' : 'Refresh Analysis'}
+              </button>
               <a
                 className="btn btn-secondary"
                 style={{ padding: '5px 10px', fontSize: '12px', textDecoration: 'none' }}

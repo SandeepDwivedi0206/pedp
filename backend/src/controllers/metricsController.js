@@ -5,6 +5,7 @@ const { getTracerStatus } = require('../monitoring/tracer');
 const { dogstatsd } = require('../monitoring/dogstatsd');
 const bottleneckService = require('../services/bottleneckService');
 const { reportCache } = require('../services/cacheService');
+const { nodeRuntimeAgent } = require('../observability/agent/nodeRuntimeAgent');
 
 function getMetrics(req, res) {
   const snapshot = metricsCollector.getSnapshot();
@@ -16,6 +17,7 @@ function getMetrics(req, res) {
     environment: config.nodeEnv,
     timestamp: new Date().toISOString(),
     ...snapshot,
+    runtime: nodeRuntimeAgent.getSnapshot(),
     database: dbMetrics,
     bottlenecks: bottleneckService.getState(),
     optimizations: {

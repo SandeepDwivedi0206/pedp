@@ -12,6 +12,22 @@
 const fs = require('fs');
 const path = require('path');
 
+function loadJtlNormalizer() {
+  const candidates = [
+    path.resolve(__dirname, '../../analysis/jtlNormalizer.js'),
+    path.resolve('/jmeter/analysis/jtlNormalizer.js'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      // eslint-disable-next-line import/no-dynamic-require, global-require
+      return require(candidate);
+    }
+  }
+  return null;
+}
+
+const jtlNormalizer = loadJtlNormalizer();
+
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 1) {
@@ -108,32 +124,55 @@ function printSummaryTable(summary) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const runDir = args['run-dir'] || '.';
+  const runId = args['run-id'] || path.basename(runDir);
   const statsPath = path.join(runDir, 'html-report', 'statistics.json');
+  const jtlPath = path.join(runDir, 'results.jtl');
+  const exitCode = Number(args['exit-code'] || 0);
+
+  let jtlParsed = null;
+  if (jtlNormalizer && fs.existsSync(jtlPath)) {
+    jtlParsed = jtlNormalizer.parseJtlFile(jtlPath, { expectedRunId: runId });
+  }
 
   let summary = null;
-  if (fs.existsSync(statsPath)) {
+  if (jtlParsed && jtlParsed.valid && jtlParsed.summary) {
+    summary = jtlParsed.summary;
+  } else if (fs.existsSync(statsPath)) {
     const raw = JSON.parse(fs.readFileSync(statsPath, 'utf8'));
     summary = extractSummaryFromStatistics(raw);
   }
 
+  const jtlValid = jtlParsed ? jtlParsed.valid : fs.existsSync(jtlPath);
+  const status = exitCode === 0 && jtlValid && summary !== null ? 'COMPLETED' : 'FAILED';
+
   const metadata = {
-    runId: args['run-id'] || path.basename(runDir),
+    runId,
     scenario: args.scenario || 'unknown',
     testType: args['test-type'] || 'load',
     planFile: args['plan-file'] || '',
     target: args.target || '',
     datadogMode: args['datadog-mode'] || 'local-fallback',
+    executor: 'apache-jmeter-5.6.3',
     startedAt: args['started-at'] || null,
     endedAt: args['ended-at'] || null,
     elapsedSeconds: Number(args['elapsed-sec'] || 0),
-    exitCode: Number(args['exit-code'] || 0),
-    status: Number(args['exit-code'] || 0) === 0 ? 'completed' : 'failed',
+    exitCode,
+    status,
     dataSource: 'measured-jmeter-jtl',
+    dataQuality: jtlParsed?.dataQuality || null,
+    units: jtlNormalizer?.MEASUREMENT_UNITS || {
+      latency: 'ms',
+      throughput: 'req/s',
+      errorRate: '%',
+      dataRate: 'KB/s',
+    },
     artifacts: {
-      jtl: 'results.jtl',
-      htmlReport: 'html-report/index.html',
-      statisticsJson: 'html-report/statistics.json',
-      log: 'jmeter.log',
+      jtl: fs.existsSync(jtlPath) ? 'results.jtl' : null,
+      htmlReport: fs.existsSync(path.join(runDir, 'html-report', 'index.html'))
+        ? 'html-report/index.html'
+        : null,
+      statisticsJson: fs.existsSync(statsPath) ? 'html-report/statistics.json' : null,
+      log: fs.existsSync(path.join(runDir, 'jmeter.log')) ? 'jmeter.log' : null,
     },
     summary,
   };

@@ -100,17 +100,19 @@ export default function Navbar({
           <button type="submit" className="btn btn-primary btn-sm">
             Apply
           </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => {
-              setTokenDraft('pedp_local_admin_token');
-              onAdminTokenChange('pedp_local_admin_token');
-              setShowAuth(false);
-            }}
-          >
-            Use Local Dev Token
-          </button>
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setTokenDraft('pedp_local_admin_token');
+                onAdminTokenChange('pedp_local_admin_token');
+                setShowAuth(false);
+              }}
+            >
+              Use Local Dev Token
+            </button>
+          )}
           {adminToken && (
             <button
               type="button"

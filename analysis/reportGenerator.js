@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const { analyzePerformance } = require('./analyzer');
 const { buildRuleOnlyNarrative, generateNarrative } = require('./narrative');
+const { parseJtlFile, normalizeSummary, MEASUREMENT_UNITS } = require('./jtlNormalizer');
 
 const SCENARIO_OBJECTIVES = {
   smoke: 'Verify functional availability, HTTP response contracts, and baseline responsiveness across all Sample Billing API endpoints under minimal concurrency (1–5 VUs).',
@@ -46,24 +47,31 @@ function csvCell(val) {
   return s;
 }
 
+function formatMetric(val, suffix = '') {
+  if (val === null || val === undefined) return 'N/A';
+  return suffix ? `${val}${suffix}` : String(val);
+}
+
 function buildReportModel({ run, analysis, comparison = null, infraSnapshot = null, narrative = null }) {
-  const summary = run.summary || {};
+  const summary = run.summary ? normalizeSummary(run.summary) : {};
   const exec = narrative || buildRuleOnlyNarrative(analysis, run);
   const httpEndpoints = Object.entries(summary.endpoints || {})
     .filter(([label]) => !label.startsWith('TX_'))
     .map(([endpoint, ep]) => ({ endpoint, ...ep }))
-    .sort((a, b) => b.p95Ms - a.p95Ms);
+    .sort((a, b) => (b.p95Ms ?? -1) - (a.p95Ms ?? -1));
 
   const peakUsers =
+    summary.peakConcurrentUsers ??
     analysis.metricsEvaluated?.peakConcurrentUsers ??
     run.config?.users ??
-    'Not recorded in standalone JTL';
+    null;
 
   return {
     reportVersion: '1.0.0',
     generatedAt: new Date().toISOString(),
     dataSource: run.dataSource || 'measured-jmeter-jtl',
     verdict: analysis.verdict,
+    units: summary.units || run.units || MEASUREMENT_UNITS,
     sections: {
       executiveSummary: {
         mode: exec.mode,
@@ -78,7 +86,7 @@ function buildReportModel({ run, analysis, comparison = null, infraSnapshot = nu
         `Evaluate measured performance characteristics for scenario '${run.scenario}' against the isolated PEDP Sample Billing API.`,
       testEnvironment: {
         platform: 'Performance Engineering Demo Platform (PEDP)',
-        application: 'Sample Billing REST API (Node.js + Express + PostgreSQL 16)',
+        application: run.applicationName || 'Sample Billing REST API (Node.js + Express + PostgreSQL 16)',
         targetUrl: run.target || 'http://backend:3001',
         datadogMode: run.datadogMode || 'local-fallback',
         executor: run.executor || 'apache-jmeter-5.6.3',
@@ -89,28 +97,38 @@ function buildReportModel({ run, analysis, comparison = null, infraSnapshot = nu
         scenario: run.scenario,
         testType: run.testType || 'load',
         planFile: run.planFile || '',
+        status: run.status || null,
         startedAt: run.startedAt || null,
         endedAt: run.endedAt || null,
         elapsedSeconds: run.elapsedSeconds ?? null,
         config: run.config || null,
       },
+      artifacts: {
+        jtl: run.artifacts?.jtl || 'results.jtl',
+        htmlReport: run.artifacts?.htmlReport || (run.hasHtmlReport ? 'html-report/index.html' : null),
+        htmlReportUrl: run.htmlReportUrl || null,
+        statisticsJson: run.artifacts?.statisticsJson || null,
+        log: run.artifacts?.log || 'jmeter.log',
+      },
       kpis: {
-        totalRequests: summary.totalRequests ?? 0,
+        totalRequests: summary.totalRequests ?? null,
         concurrentUsers: peakUsers,
-        avgResponseTimeMs: summary.avgResponseTimeMs ?? 0,
-        minResponseTimeMs: summary.minResponseTimeMs ?? 0,
-        maxResponseTimeMs: summary.maxResponseTimeMs ?? 0,
-        p90ResponseTimeMs: summary.p90ResponseTimeMs ?? 0,
-        p95ResponseTimeMs: summary.p95ResponseTimeMs ?? 0,
-        p99ResponseTimeMs: summary.p99ResponseTimeMs ?? 0,
-        throughputRps: summary.throughputRps ?? 0,
+        avgResponseTimeMs: summary.avgResponseTimeMs ?? null,
+        minResponseTimeMs: summary.minResponseTimeMs ?? null,
+        maxResponseTimeMs: summary.maxResponseTimeMs ?? null,
+        p90ResponseTimeMs: summary.p90ResponseTimeMs ?? null,
+        p95ResponseTimeMs: summary.p95ResponseTimeMs ?? null,
+        p99ResponseTimeMs: summary.p99ResponseTimeMs ?? null,
+        throughputRps: summary.throughputRps ?? null,
         receivedKBPerSec: summary.receivedKBPerSec ?? null,
-        errorCount: summary.errorCount ?? 0,
-        errorRatePct: summary.errorRatePct ?? 0,
+        sentKBPerSec: summary.sentKBPerSec ?? null,
+        errorCount: summary.errorCount ?? null,
+        errorRatePct: summary.errorRatePct ?? null,
       },
       apiPerformance: httpEndpoints,
       infrastructureUtilization: infraSnapshot || {
-        note: 'Live runtime infrastructure snapshot not attached to this historical artifact; review Datadog or /api/metrics during active execution.',
+        telemetryScope: 'unavailable',
+        note: 'Run-scoped infrastructure telemetry was not recorded for this execution. Live system metrics are intentionally excluded from historical reports.',
       },
       thresholds: analysis.thresholds,
       requirementVerdicts: analysis.requirementVerdicts || [],
@@ -426,25 +444,26 @@ function renderHtmlReport(reportModel) {
       </tbody>
     </table>
 
-    <h2>3. Workload Configuration</h2>
+    <h2>3. Workload Configuration &amp; Artifacts</h2>
     <table>
       <tbody>
         <tr><th>Scenario / Type</th><td>${escapeHtml(s.workloadConfiguration.scenario)} (${escapeHtml(s.workloadConfiguration.testType)})</td><th>Test Plan</th><td><code>${escapeHtml(s.workloadConfiguration.planFile || 'N/A')}</code></td></tr>
         <tr><th>Started At</th><td>${escapeHtml(s.workloadConfiguration.startedAt || 'N/A')}</td><th>Ended At</th><td>${escapeHtml(s.workloadConfiguration.endedAt || 'N/A')}</td></tr>
         <tr><th>Elapsed Duration</th><td>${escapeHtml(s.workloadConfiguration.elapsedSeconds ?? 'N/A')} sec</td><th>Configured Params</th><td><code>${escapeHtml(s.workloadConfiguration.config ? JSON.stringify(s.workloadConfiguration.config) : 'JMeter CLI properties')}</code></td></tr>
+        <tr><th>JTL Artifact</th><td><code>${escapeHtml(s.artifacts?.jtl || 'N/A')}</code></td><th>JMeter HTML Dashboard</th><td><code>${escapeHtml(s.artifacts?.htmlReport || 'Not generated')}</code></td></tr>
       </tbody>
     </table>
 
     <h2>4–9. Executive KPI Summary (Measured Results)</h2>
     <div class="kpi-grid">
-      <div class="kpi"><div class="kpi-label">4. Total Requests</div><div class="kpi-val">${Number(k.totalRequests).toLocaleString()}</div></div>
-      <div class="kpi"><div class="kpi-label">5. Concurrent Users</div><div class="kpi-val">${escapeHtml(k.concurrentUsers)}</div></div>
-      <div class="kpi"><div class="kpi-label">6. Avg Response Time</div><div class="kpi-val">${k.avgResponseTimeMs} ms</div></div>
-      <div class="kpi"><div class="kpi-label">7a. P90 Latency</div><div class="kpi-val">${k.p90ResponseTimeMs} ms</div></div>
-      <div class="kpi"><div class="kpi-label">7b. P95 Latency</div><div class="kpi-val">${k.p95ResponseTimeMs} ms</div></div>
-      <div class="kpi"><div class="kpi-label">7c. P99 Latency</div><div class="kpi-val">${k.p99ResponseTimeMs} ms</div></div>
-      <div class="kpi"><div class="kpi-label">8. Throughput</div><div class="kpi-val">${k.throughputRps} req/s</div></div>
-      <div class="kpi"><div class="kpi-label">9. Error Rate</div><div class="kpi-val">${k.errorRatePct}% (${k.errorCount})</div></div>
+      <div class="kpi"><div class="kpi-label">4. Total Requests</div><div class="kpi-val">${k.totalRequests === null ? 'N/A' : Number(k.totalRequests).toLocaleString()}</div></div>
+      <div class="kpi"><div class="kpi-label">5. Concurrent Users</div><div class="kpi-val">${escapeHtml(formatMetric(k.concurrentUsers))}</div></div>
+      <div class="kpi"><div class="kpi-label">6. Avg Response Time</div><div class="kpi-val">${escapeHtml(formatMetric(k.avgResponseTimeMs, ' ms'))}</div></div>
+      <div class="kpi"><div class="kpi-label">7a. P90 Latency</div><div class="kpi-val">${escapeHtml(formatMetric(k.p90ResponseTimeMs, ' ms'))}</div></div>
+      <div class="kpi"><div class="kpi-label">7b. P95 Latency</div><div class="kpi-val">${escapeHtml(formatMetric(k.p95ResponseTimeMs, ' ms'))}</div></div>
+      <div class="kpi"><div class="kpi-label">7c. P99 Latency</div><div class="kpi-val">${escapeHtml(formatMetric(k.p99ResponseTimeMs, ' ms'))}</div></div>
+      <div class="kpi"><div class="kpi-label">8. Throughput</div><div class="kpi-val">${escapeHtml(formatMetric(k.throughputRps, ' req/s'))}</div></div>
+      <div class="kpi"><div class="kpi-label">9. Error Rate</div><div class="kpi-val">${k.errorRatePct === null ? 'N/A' : `${escapeHtml(k.errorRatePct)}% (${escapeHtml(k.errorCount ?? 'N/A')})`}</div></div>
     </div>
 
     <h2>10. API-Wise Performance</h2>
@@ -598,8 +617,23 @@ if (require.main === module) {
     process.exit(1);
   }
   const run = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  const jtlPath = path.join(runDir, 'results.jtl');
+  if (fs.existsSync(jtlPath)) {
+    const parsedJtl = parseJtlFile(jtlPath, { expectedRunId: run.runId || path.basename(runDir) });
+    if (parsedJtl.valid) {
+      if (!run.summary) run.summary = parsedJtl.summary;
+      if (!Array.isArray(run.timeSeries) || run.timeSeries.length === 0) {
+        run.timeSeries = parsedJtl.timeSeries;
+      }
+      if (!run.dataQuality) run.dataQuality = parsedJtl.dataQuality;
+    }
+  }
   const outDir = args.out || path.resolve(runDir, '..', '..', '..', 'reports', run.runId);
-  const result = generateAllReports({ run, outputDir: outDir });
+  const result = generateAllReports({
+    run,
+    infraSnapshot: run.infraSnapshot || null,
+    outputDir: outDir,
+  });
   console.log(
     `[pedp-report] Generated executive reports for ${run.runId} (verdict=${result.analysis.verdict}) -> ${outDir}`
   );

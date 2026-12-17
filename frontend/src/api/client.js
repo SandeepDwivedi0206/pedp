@@ -109,7 +109,187 @@ export const apiClient = {
       method: 'POST',
       headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
     }),
+  getWorkloads: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+    return requestJson(`/api/workloads${qs ? `?${qs}` : ''}`);
+  },
+  createWorkload: (body, adminToken) =>
+    requestJson('/api/workloads', {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body),
+    }),
+  createWorkloadVersion: (workloadId, body, adminToken) =>
+    requestJson(`/api/workloads/${encodeURIComponent(workloadId)}/versions`, {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body),
+    }),
+  validateWorkload: (body) =>
+    requestJson('/api/workloads/validate', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  previewExecution: (body) =>
+    requestJson('/api/workloads/preview', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getJourneys: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+    return requestJson(`/api/journeys${qs ? `?${qs}` : ''}`);
+  },
+  createJourney: (body, adminToken) =>
+    requestJson('/api/journeys', {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body),
+    }),
+  createJourneyVersion: (journeyId, body, adminToken) =>
+    requestJson(`/api/journeys/${encodeURIComponent(journeyId)}/versions`, {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body),
+    }),
+  validateJourney: (body) =>
+    requestJson('/api/journeys/validate', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getDatasets: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+    return requestJson(`/api/datasets${qs ? `?${qs}` : ''}`);
+  },
+  uploadDataset: (body, adminToken) =>
+    requestJson('/api/datasets', {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body),
+    }),
+  validateDataset: (datasetId, body, adminToken) =>
+    requestJson(`/api/datasets/${encodeURIComponent(datasetId)}/validate`, {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body || {}),
+    }),
+  deleteDataset: (datasetId, adminToken) =>
+    requestJson(`/api/datasets/${encodeURIComponent(datasetId)}`, {
+      method: 'DELETE',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+    }),
+
+  // --- P5 Enterprise Observability APIs ---
+  getObservabilityCapabilities: () => requestJson('/api/observability/capabilities'),
+  getObservabilityHealth: () => requestJson('/api/observability/health'),
+  getObservabilityProviders: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/observability/providers${qs ? `?${qs}` : ''}`);
+  },
+  createObservabilityProvider: (body, adminToken) =>
+    requestJson('/api/observability/providers', {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body),
+    }),
+  updateObservabilityProvider: (id, body, adminToken) =>
+    requestJson(`/api/observability/providers/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body),
+    }),
+  deleteObservabilityProvider: (id, adminToken) =>
+    requestJson(`/api/observability/providers/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+    }),
+  checkObservabilityProviderHealth: (id, adminToken) =>
+    requestJson(`/api/observability/providers/${encodeURIComponent(id)}/health`, {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+    }),
+  getObservabilityMappings: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/observability/mappings${qs ? `?${qs}` : ''}`);
+  },
+  createObservabilityMapping: (body, adminToken) =>
+    requestJson('/api/observability/mappings', {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body),
+    }),
+  updateObservabilityMapping: (id, body, adminToken) =>
+    requestJson(`/api/observability/mappings/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body),
+    }),
+  deleteObservabilityMapping: (id, adminToken) =>
+    requestJson(`/api/observability/mappings/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+    }),
+  getRunObservabilityMetrics: (runId, params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/observability/runs/${encodeURIComponent(runId)}/metrics${qs ? `?${qs}` : ''}`);
+  },
+  getRunObservabilitySummary: (runId, params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/observability/runs/${encodeURIComponent(runId)}/summary${qs ? `?${qs}` : ''}`);
+  },
+  getRunObservabilityTraces: (runId, params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/observability/runs/${encodeURIComponent(runId)}/traces${qs ? `?${qs}` : ''}`);
+  },
+  getRunCollectionStatus: (runId) =>
+    requestJson(`/api/observability/runs/${encodeURIComponent(runId)}/collection-status`),
+  collectRunObservability: (runId, body, adminToken) =>
+    requestJson(`/api/observability/runs/${encodeURIComponent(runId)}/collect`, {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body || {}),
+    }),
+  getApplicationObservabilitySummary: (appId, params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/observability/applications/${encodeURIComponent(appId)}/summary${qs ? `?${qs}` : ''}`);
+  },
+  // P6 — Performance Intelligence APIs
+  getIntelligenceCapabilities: () => requestJson('/api/intelligence/capabilities'),
+  getRunIntelligence: (runId, params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/intelligence/runs/${encodeURIComponent(runId)}${qs ? `?${qs}` : ''}`);
+  },
+  triggerRunIntelligenceAnalysis: (runId, body, adminToken) =>
+    requestJson(`/api/intelligence/runs/${encodeURIComponent(runId)}/analyze`, {
+      method: 'POST',
+      headers: adminToken ? { 'X-PEDP-Admin-Token': adminToken } : {},
+      body: JSON.stringify(body || {}),
+    }),
+  getRunIntelligenceFindings: (runId, params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/intelligence/runs/${encodeURIComponent(runId)}/findings${qs ? `?${qs}` : ''}`);
+  },
+  getRunIntelligenceHypotheses: (runId) =>
+    requestJson(`/api/intelligence/runs/${encodeURIComponent(runId)}/hypotheses`),
+  getRunIntelligenceRecommendations: (runId) =>
+    requestJson(`/api/intelligence/runs/${encodeURIComponent(runId)}/recommendations`),
+  getRunIntelligenceScore: (runId) =>
+    requestJson(`/api/intelligence/runs/${encodeURIComponent(runId)}/score`),
+  getRunIntelligenceBaselineComparison: (runId) =>
+    requestJson(`/api/intelligence/runs/${encodeURIComponent(runId)}/baseline-comparison`),
+  getApplicationIntelligenceTrends: (appId, params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/intelligence/applications/${encodeURIComponent(appId)}/trends${qs ? `?${qs}` : ''}`);
+  },
+  getApplicationIntelligenceRegressions: (appId, params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+    return requestJson(`/api/intelligence/applications/${encodeURIComponent(appId)}/regressions${qs ? `?${qs}` : ''}`);
+  },
 };
+
+export function buildIntelligenceReportUrl(analysisUid, format = 'html') {
+  if (!analysisUid) return null;
+  return `${API_BASE}/api/intelligence/analysis/${encodeURIComponent(analysisUid)}/report?format=${encodeURIComponent(format)}`;
+}
 
 export function resolveReportUrl(relativeUrl) {
   if (!relativeUrl) return null;

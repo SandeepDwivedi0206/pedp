@@ -10,7 +10,9 @@ export default function PerformanceTrendsSection({ selectedRunDetail, metrics })
 
   const labels =
     effectiveSource === 'jtl'
-      ? jtlSeries.map((pt) => `+${pt.offsetSec}s`)
+      ? jtlSeries.map((pt) =>
+          pt.offsetSec !== undefined && pt.offsetSec !== null ? `+${pt.offsetSec}s` : pt.bucket || ''
+        )
       : liveHistory.map((pt) => pt.timestamp.slice(11, 19));
 
   const responseTimeData = {
@@ -50,11 +52,11 @@ export default function PerformanceTrendsSection({ selectedRunDetail, metrics })
     labels,
     datasets: [
       {
-        label: effectiveSource === 'jtl' ? 'Throughput (req/s)' : 'Cumulative Requests',
+        label: effectiveSource === 'jtl' ? 'Throughput (req/s)' : 'Live Throughput (req/s)',
         data:
           effectiveSource === 'jtl'
             ? jtlSeries.map((pt) => pt.throughputRps)
-            : liveHistory.map((pt) => pt.totalRequests),
+            : liveHistory.map((pt) => pt.throughputRps ?? 0),
         borderColor: '#22c55e',
         backgroundColor: 'rgba(34, 197, 94, 0.14)',
         fill: true,
@@ -67,11 +69,11 @@ export default function PerformanceTrendsSection({ selectedRunDetail, metrics })
     labels,
     datasets: [
       {
-        label: effectiveSource === 'jtl' ? 'Error Rate (%)' : 'Cumulative Errors',
+        label: effectiveSource === 'jtl' ? 'Error Rate (%)' : 'Live Error Rate (%)',
         data:
           effectiveSource === 'jtl'
             ? jtlSeries.map((pt) => pt.errorRatePct)
-            : liveHistory.map((pt) => pt.errorCount),
+            : liveHistory.map((pt) => pt.errorRatePercent ?? 0),
         borderColor: '#ef4444',
         backgroundColor: 'rgba(239, 68, 68, 0.14)',
         fill: true,

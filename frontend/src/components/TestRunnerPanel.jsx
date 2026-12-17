@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
+import WorkloadDesigner from './workload/WorkloadDesigner';
 
 export default function TestRunnerPanel({
   scenarios,
@@ -10,6 +11,7 @@ export default function TestRunnerPanel({
   adminToken,
   onRunChanged,
 }) {
+  const [runnerMode, setRunnerMode] = useState('scenarios');
   const [scenario, setScenario] = useState('smoke');
   const [users, setUsers] = useState(5);
   const [rampUp, setRampUp] = useState(3);
@@ -96,16 +98,44 @@ export default function TestRunnerPanel({
         )}
       </div>
 
-      {feedback && (
-        <div
-          className={feedback.type === 'error' ? 'banner-error' : 'pill pill-ok'}
-          style={{ marginBottom: '12px', display: 'block', padding: '10px 14px', borderRadius: '8px' }}
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '14px', borderBottom: '1px solid #e5e7eb', paddingBottom: '10px' }}>
+        <button
+          type="button"
+          className={runnerMode === 'scenarios' ? 'btn btn-primary' : 'btn btn-secondary'}
+          onClick={() => setRunnerMode('scenarios')}
         >
-          {feedback.text}
-        </div>
-      )}
+          Predefined Scenarios (6)
+        </button>
+        <button
+          type="button"
+          className={runnerMode === 'designer' ? 'btn btn-primary' : 'btn btn-secondary'}
+          onClick={() => setRunnerMode('designer')}
+        >
+          Workload &amp; Journey Designer (P4.2)
+        </button>
+      </div>
 
-      <form onSubmit={handleStart}>
+      {runnerMode === 'designer' ? (
+        <WorkloadDesigner
+          apps={apps}
+          selectedAppId={selectedAppId}
+          onSelectAppId={onSelectAppId}
+          adminToken={adminToken}
+          activeRun={activeRun}
+          onRunChanged={onRunChanged}
+        />
+      ) : (
+        <>
+          {feedback && (
+            <div
+              className={feedback.type === 'error' ? 'banner-error' : 'pill pill-ok'}
+              style={{ marginBottom: '12px', display: 'block', padding: '10px 14px', borderRadius: '8px' }}
+            >
+              {feedback.text}
+            </div>
+          )}
+
+          <form onSubmit={handleStart}>
         <div className="form-grid">
           <div className="field">
             <label htmlFor="target-app-select">Target Application</label>
@@ -140,12 +170,12 @@ export default function TestRunnerPanel({
           </div>
 
           <div className="field">
-            <label htmlFor="users-input">Virtual Users (1–100 UI)</label>
+            <label htmlFor="users-input">Virtual Users (1–200)</label>
             <input
               id="users-input"
               type="number"
               min={1}
-              max={100}
+              max={200}
               value={users}
               onChange={(e) => setUsers(e.target.value)}
               disabled={Boolean(activeRun)}
@@ -171,7 +201,7 @@ export default function TestRunnerPanel({
               id="duration-input"
               type="number"
               min={5}
-              max={300}
+              max={1800}
               value={duration}
               onChange={(e) => setDuration(e.target.value)}
               disabled={Boolean(activeRun)}
@@ -221,7 +251,7 @@ export default function TestRunnerPanel({
             className="btn btn-primary"
             disabled={busy || Boolean(activeRun) || !adminToken}
           >
-            {activeRun ? `Running (${activeRun.progress?.percentComplete ?? 0}%)` : 'Start Interactive Load Test'}
+            {activeRun ? `Running (${activeRun.progress?.percentComplete ?? 0}%)` : 'Start JMeter Load Test'}
           </button>
 
           {activeRun && (
@@ -243,6 +273,8 @@ export default function TestRunnerPanel({
         </div>
         <div className="code-box">{cliCommand}</div>
       </div>
+        </>
+      )}
     </section>
   );
 }

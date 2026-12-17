@@ -37,7 +37,7 @@ function parseArgs(argv) {
     const token = argv[i];
     if (!token.startsWith('--')) throw new GateError(`Unexpected argument: ${token}`);
     const key = token.slice(2);
-    if (key === 'write-baseline') {
+    if (key === 'write-baseline' || key === 'use-intelligence' || key === 'fail-on-sla') {
       args[key] = true;
       continue;
     }
@@ -63,6 +63,13 @@ function resolveConfig(args, env = process.env) {
     throw new GateError('--tolerance must be a number between 0 and 100');
   }
 
+  const parseOptionalNonNeg = (name) => {
+    if (args[name] === undefined) return null;
+    const n = Number(args[name]);
+    if (!Number.isFinite(n) || n < 0) throw new GateError(`--${name} must be a non-negative number`);
+    return n;
+  };
+
   return {
     runId,
     apiBase: String(args.api || env.PEDP_API_URL || 'http://localhost:3001').replace(/\/+$/, ''),
@@ -72,6 +79,12 @@ function resolveConfig(args, env = process.env) {
     tolerance,
     outDir: args.out || 'performance-gate',
     writeBaseline: Boolean(args['write-baseline']),
+    useIntelligence: Boolean(args['use-intelligence']),
+    failOnSla: Boolean(args['fail-on-sla']),
+    maxP95Ms: parseOptionalNonNeg('max-p95'),
+    maxP99Ms: parseOptionalNonNeg('max-p99'),
+    maxErrorRatePct: parseOptionalNonNeg('max-error-rate'),
+    maxThroughputDropPct: parseOptionalNonNeg('max-throughput-drop'),
   };
 }
 
@@ -91,6 +104,19 @@ async function fetchRun(apiBase, runId, fetchImpl = fetch) {
   const run = body && body.data ? body.data : body;
   if (!run || !run.summary) throw new GateError(`Run '${runId}' has no measured summary; nothing to gate`);
   return run;
+}
+
+async function fetchIntelligenceOptional(apiBase, runId, fetchImpl = fetch) {
+  try {
+    const res = await fetchImpl(`${apiBase}/api/intelligence/runs/${encodeURIComponent(runId)}`, {
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body && body.data ? body.data : null;
+  } catch {
+    return null;
+  }
 }
 
 function loadRequirements(filePath, explicit) {
@@ -132,42 +158,127 @@ function loadBaseline(filePath, explicit, scenario) {
   return { baselineRun: parsed, source: resolved };
 }
 
-/** Pure: builds the gate decision from a run and its analysis. */
-function buildGateSummary({ run, analysis, config, requirementsSource, baselineSource, narrative = null }) {
+/** Pure: builds the gate decision from a run and its analysis (100% deterministic; AI never overrides gate). */
+function buildGateSummary({ run, analysis, config, requirementsSource, baselineSource, narrative = null, intelligence = null }) {
   const reasons = [];
-  if (run.status !== 'completed') {
+  if (String(run.status || '').toUpperCase() !== 'COMPLETED') {
     reasons.push({
       id: 'run-not-completed',
       title: `Run status is '${run.status}'`,
       observedMeasurement: `JMeter did not exit cleanly, so this run is treated as a gate failure. Review jmeter.log for run ${run.runId}.`,
+      evidenceRefs: [],
     });
   }
   for (const f of analysis.findings.filter((x) => x.severity === 'critical')) {
-    reasons.push({ id: f.id, title: f.title, observedMeasurement: f.observedMeasurement });
+    reasons.push({ id: f.id, title: f.title, observedMeasurement: f.observedMeasurement, evidenceRefs: f.evidenceRefs || [] });
+  }
+
+  // P6 deterministic explicit threshold gates (independent of AI)
+  const s = run.summary || {};
+  if (config.maxP95Ms !== null && config.maxP95Ms !== undefined && Number(s.p95ResponseTimeMs) > config.maxP95Ms) {
+    reasons.push({
+      id: 'gate-max-p95-exceeded',
+      title: `P95 latency ${s.p95ResponseTimeMs} ms exceeded CI limit ${config.maxP95Ms} ms`,
+      observedMeasurement: `Measured P95=${s.p95ResponseTimeMs} ms > limit ${config.maxP95Ms} ms`,
+      evidenceRefs: [],
+    });
+  }
+  if (config.maxP99Ms !== null && config.maxP99Ms !== undefined && Number(s.p99ResponseTimeMs) > config.maxP99Ms) {
+    reasons.push({
+      id: 'gate-max-p99-exceeded',
+      title: `P99 latency ${s.p99ResponseTimeMs} ms exceeded CI limit ${config.maxP99Ms} ms`,
+      observedMeasurement: `Measured P99=${s.p99ResponseTimeMs} ms > limit ${config.maxP99Ms} ms`,
+      evidenceRefs: [],
+    });
+  }
+  if (config.maxErrorRatePct !== null && config.maxErrorRatePct !== undefined && Number(s.errorRatePct) > config.maxErrorRatePct) {
+    reasons.push({
+      id: 'gate-max-error-rate-exceeded',
+      title: `Error rate ${s.errorRatePct}% exceeded CI limit ${config.maxErrorRatePct}%`,
+      observedMeasurement: `Measured errorRatePct=${s.errorRatePct}% > limit ${config.maxErrorRatePct}%`,
+      evidenceRefs: [],
+    });
+  }
+
+  // P6 deterministic intelligence findings & SLA gate checks (AI status/hypotheses NEVER alter pass/fail)
+  if (intelligence) {
+    const detFindings = Array.isArray(intelligence.findings) ? intelligence.findings : [];
+    for (const df of detFindings.filter((f) => f.severity === 'critical')) {
+      if (!reasons.some((r) => r.id === df.findingUid)) {
+        reasons.push({
+          id: df.findingUid,
+          title: df.title,
+          observedMeasurement: df.description,
+          evidenceRefs: df.evidenceRefs || [],
+        });
+      }
+    }
+    if (config.failOnSla && intelligence.slaStatus === 'violated') {
+      reasons.push({
+        id: 'gate-sla-violated',
+        title: 'Configured P3 SLA profile was violated',
+        observedMeasurement: `SLA status is '${intelligence.slaStatus}' (${(intelligence.slaImpact?.violatedThresholds || []).length} threshold violation(s)).`,
+        evidenceRefs: (intelligence.slaImpact?.violatedThresholds || []).flatMap((v) => v.evidenceRefs || []),
+      });
+    }
+    if (config.maxThroughputDropPct !== null && config.maxThroughputDropPct !== undefined) {
+      const rpsDelta = intelligence.baselineComparison?.metricDeltas?.throughputRps?.percentageDelta;
+      if (Number.isFinite(rpsDelta) && -rpsDelta > config.maxThroughputDropPct) {
+        reasons.push({
+          id: 'gate-throughput-drop-exceeded',
+          title: `Throughput dropped by ${Math.abs(rpsDelta)}% (limit ${config.maxThroughputDropPct}%)`,
+          observedMeasurement: `Baseline throughput delta is ${rpsDelta}% vs allowed drop ${config.maxThroughputDropPct}%.`,
+          evidenceRefs: [],
+        });
+      }
+    }
   }
 
   const warnings = analysis.findings
     .filter((x) => x.severity === 'warning')
     .map((x) => ({ id: x.id, title: x.title, observedMeasurement: x.observedMeasurement }));
 
-  const hasGateFailure = reasons.length > 0 || analysis.verdict === 'FAIL';
-  const warnTriggersFailure = config.failOn === 'WARN' && analysis.verdict === 'WARN';
+  const effectiveVerdict =
+    reasons.length > 0 || analysis.verdict === 'FAIL'
+      ? 'FAIL'
+      : analysis.verdict;
+  const hasGateFailure = reasons.length > 0 || effectiveVerdict === 'FAIL';
+  const warnTriggersFailure = config.failOn === 'WARN' && effectiveVerdict === 'WARN';
   const passed = !(hasGateFailure || warnTriggersFailure);
 
   return {
-    gateVersion: '1.0.0',
+    gateVersion: '2.0.0',
     generatedAt: new Date().toISOString(),
     runId: run.runId,
     scenario: run.scenario,
-    verdict: analysis.verdict,
+    verdict: effectiveVerdict,
     failOn: config.failOn,
     passed,
     exitCode: passed ? EXIT.PASS : EXIT.GATE_FAILED,
+    deterministicGate: true,
+    aiAuthorityOverGate: false,
     requirementsSource,
     baselineSource,
     requirementVerdicts: analysis.requirementVerdicts,
     baselineComparison: analysis.baselineComparison,
     metrics: analysis.metricsEvaluated,
+    intelligenceSummary: intelligence
+      ? {
+          analysisUid: intelligence.analysisUid,
+          overallScore: intelligence.overallScore,
+          scoreGrade: intelligence.scoreGrade,
+          slaStatus: intelligence.slaStatus,
+          regressionCount: intelligence.regressionCount,
+          anomalyCount: intelligence.anomalyCount,
+          aiStatus: intelligence.aiStatus,
+          supplementaryRecommendations: (intelligence.recommendations || []).slice(0, 5).map((r) => ({
+            recommendationUid: r.recommendationUid,
+            priority: r.priority,
+            title: r.title,
+            supportingEvidence: r.supportingEvidence || [],
+          })),
+        }
+      : null,
     failingReasons: reasons,
     warnings,
     executiveSummary: narrative
@@ -273,6 +384,10 @@ async function runGate(argv, { env = process.env, fetchImpl = fetch, log = conso
       run.scenario
     );
 
+    const intelligence = config.useIntelligence
+      ? await fetchIntelligenceOptional(config.apiBase, config.runId, fetchImpl)
+      : null;
+
     const analysis = analyzePerformance({
       run,
       requirements,
@@ -286,7 +401,7 @@ async function runGate(argv, { env = process.env, fetchImpl = fetch, log = conso
       llmConfig: loadLlmConfig(env),
       fetchImpl,
     });
-    const summary = buildGateSummary({ run, analysis, config, requirementsSource, baselineSource, narrative });
+    const summary = buildGateSummary({ run, analysis, config, requirementsSource, baselineSource, narrative, intelligence });
 
     fs.mkdirSync(config.outDir, { recursive: true });
     fs.writeFileSync(path.join(config.outDir, 'gate-summary.json'), JSON.stringify(summary, null, 2));
