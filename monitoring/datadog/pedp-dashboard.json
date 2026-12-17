@@ -1,0 +1,288 @@
+{
+  "title": "PEDP — Performance Engineering Demo Platform (Billing API + JMeter + Infra)",
+  "description": "Enterprise observability dashboard correlating Apache JMeter load generation metrics, Node.js Billing API APM & DogStatsD telemetry, PostgreSQL database health, and Docker container utilization. Filter by $environment, $scenario, $test_type, and $test_run_id.",
+  "layout_type": "ordered",
+  "template_variables": [
+    {
+      "name": "environment",
+      "prefix": "environment",
+      "default": "performance-demo",
+      "available_values": ["performance-demo"]
+    },
+    {
+      "name": "application",
+      "prefix": "application",
+      "default": "sample-billing",
+      "available_values": ["sample-billing"]
+    },
+    {
+      "name": "test_type",
+      "prefix": "test_type",
+      "default": "*"
+    },
+    {
+      "name": "scenario",
+      "prefix": "scenario",
+      "default": "*"
+    },
+    {
+      "name": "test_run_id",
+      "prefix": "test_run_id",
+      "default": "*"
+    }
+  ],
+  "widgets": [
+    {
+      "definition": {
+        "title": "1. JMeter Load Execution Overview",
+        "type": "group",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "definition": {
+              "title": "Active Virtual Users (Threads)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "avg:jmeter.threads.active{$environment,$application,$test_type,$scenario,$test_run_id}",
+                  "display_type": "area"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "JMeter Throughput (Requests/sec)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "sum:jmeter.responses.count{$environment,$application,$test_type,$scenario,$test_run_id}.as_rate()",
+                  "display_type": "bars"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "JMeter Latency Percentiles (Avg / P90 / P95 / P99)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "avg:jmeter.response_time.avg{$environment,$application,$test_type,$scenario,$test_run_id}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "avg:jmeter.response_time.p90{$environment,$application,$test_type,$scenario,$test_run_id}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "avg:jmeter.response_time.p95{$environment,$application,$test_type,$scenario,$test_run_id}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "avg:jmeter.response_time.p99{$environment,$application,$test_type,$scenario,$test_run_id}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "JMeter Error Rate (%)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "avg:jmeter.responses.error_percent{$environment,$application,$test_type,$scenario,$test_run_id}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "title": "2. Billing API Application & APM Telemetry",
+        "type": "group",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "definition": {
+              "title": "API Request Rate by Endpoint",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "sum:pedp.http.requests.count{$environment,$application,$test_type,$scenario} by {endpoint}.as_rate()",
+                  "display_type": "bars"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "API Latency by Endpoint (P95 ms)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "p95:pedp.http.request.duration_ms{$environment,$application,$test_type,$scenario} by {endpoint}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "HTTP Status Code Distribution",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "sum:pedp.http.requests.count{$environment,$application,$test_type,$scenario} by {status_code}.as_count()",
+                  "display_type": "bars"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "API Errors & Active Connections",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "sum:pedp.http.errors.count{$environment,$application,$test_type,$scenario}.as_count()",
+                  "display_type": "bars"
+                },
+                {
+                  "q": "max:pedp.http.active_connections{$environment,$application}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "title": "3. PostgreSQL & Database Query Performance",
+        "type": "group",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "definition": {
+              "title": "Database Query Duration (Avg & P95 ms)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "avg:pedp.db.query.duration_ms{$environment,$application}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "p95:pedp.db.query.duration_ms{$environment,$application}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "Connection Pool Utilization (Total / Idle / Waiting)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "avg:pedp.db.pool.total{$environment,$application}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "avg:pedp.db.pool.idle{$environment,$application}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "max:pedp.db.pool.waiting{$environment,$application}",
+                  "display_type": "bars"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "PostgreSQL Active Connections & Buffer Cache",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "avg:postgresql.connections{$environment,$application}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "avg:postgresql.buffer_hit{$environment,$application}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "title": "4. Infrastructure & Container Utilization",
+        "type": "group",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "definition": {
+              "title": "Container CPU Utilization (%)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "avg:docker.cpu.usage{$environment} by {container_name}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "avg:pedp.process.cpu.percent{$environment,$application}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "Container & Node.js Memory (RSS / Heap MB)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "avg:pedp.process.memory.rss_mb{$environment,$application}",
+                  "display_type": "area"
+                },
+                {
+                  "q": "avg:pedp.process.memory.heap_used_mb{$environment,$application}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "avg:docker.mem.rss{$environment} by {container_name} / 1048576",
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "title": "Container Network I/O (Bytes/sec)",
+              "type": "timeseries",
+              "requests": [
+                {
+                  "q": "avg:docker.net.bytes_rcvd{$environment} by {container_name}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "avg:docker.net.bytes_sent{$environment} by {container_name}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

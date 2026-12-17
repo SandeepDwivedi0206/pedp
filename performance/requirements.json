@@ -1,0 +1,35 @@
+[
+  {
+    "id": "REQ-P95-OVERALL",
+    "description": "Overall P95 response time within limit",
+    "source": "PEDP default threshold (placeholder; replace with the agreed SLA)",
+    "metric": "p95ResponseTimeMs",
+    "operator": "<=",
+    "target": 1000
+  },
+  {
+    "id": "REQ-P99-OVERALL",
+    "description": "Overall P99 tail latency within limit",
+    "source": "PEDP default threshold (placeholder; replace with the agreed SLA)",
+    "metric": "p99ResponseTimeMs",
+    "operator": "<=",
+    "target": 2000
+  },
+  {
+    "id": "REQ-ERR-OVERALL",
+    "description": "Overall error rate within limit",
+    "source": "PEDP default threshold (placeholder; replace with the agreed SLA)",
+    "metric": "errorRatePct",
+    "operator": "<=",
+    "target": 1
+  },
+  {
+    "id": "REQ-P95-FINANCIAL",
+    "description": "Financial report endpoint P95 within limit",
+    "source": "PEDP default threshold (placeholder; replace with the agreed SLA)",
+    "metric": "p95ResponseTimeMs",
+    "operator": "<=",
+    "target": 1000,
+    "endpoint": "GET /api/reports/financial"
+  }
+]

@@ -1,0 +1,39 @@
+# =============================================================================
+# Performance Engineering Demo Platform (PEDP) - Datadog Agent Configuration
+# Mounted into the optional `datadog-agent` container (`--profile datadog`).
+# API key is supplied strictly via DD_API_KEY environment variable (never here).
+# =============================================================================
+
+site: datadoghq.com
+
+tags:
+  - environment:performance-demo
+  - application:sample-billing
+  - platform:pedp
+
+apm_config:
+  enabled: true
+  apm_non_local_traffic: true
+  receiver_port: 8126
+
+dogstatsd_config:
+  dogstatsd_non_local_traffic: true
+  dogstatsd_port: 8125
+
+process_config:
+  process_collection:
+    enabled: true
+  container_collection:
+    enabled: true
+
+logs_enabled: true
+logs_config:
+  container_collect_all: false
+  processing_rules:
+    - type: mask_sequences
+      name: redact_api_keys
+      pattern: "(?i)(dd_api_key|api_key|authorization|password|token)\\s*[:=]\\s*[^\\s,\"']+"
+      replace_placeholder: "[REDACTED_BY_PEDP_AGENT]"
+
+container_include:
+  - "name:pedp-.*"

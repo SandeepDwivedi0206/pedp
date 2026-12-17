@@ -1,0 +1,32 @@
+{
+  "name": "pedp-billing-backend",
+  "version": "1.0.0",
+  "description": "Performance Engineering Demo Platform (PEDP) - Sample Billing API",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/db/seed.js",
+    "seed:force": "node src/db/seed.js --force",
+    "test": "node --test tests/unit/*.test.js",
+    "test:integration": "node --test tests/integration/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dd-trace": "^6.27.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "hot-shots": "^18.0.2",
+    "morgan": "^1.10.0",
+    "pg": "^8.13.3",
+    "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}

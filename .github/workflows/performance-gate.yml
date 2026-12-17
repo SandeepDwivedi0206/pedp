@@ -1,0 +1,93 @@
+# =============================================================================
+# PEDP Nightly Performance Gate
+#
+# 1. Starts the PEDP stack (PostgreSQL, seeder, Billing API) with Docker Compose.
+# 2. Runs one JMeter scenario in its isolated container.
+# 3. Evaluates the run with analysis/ci-gate.js (requirements + optional baseline).
+# 4. Fails the job when the gate fails. Results are uploaded as artifacts.
+#
+# Baselines: commit a PASS run to performance/baselines/<scenario>.json to enable
+# regression checks. Promote locally with:
+#   node analysis/ci-gate.js --run-id <runId> --write-baseline
+# =============================================================================
+name: Performance Gate
+
+on:
+  schedule:
+    - cron: '0 20 * * *' # nightly at 20:00 UTC
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: 'JMeter scenario to gate'
+        type: choice
+        options: [smoke, load, billing-workflow]
+        default: load
+      users:
+        description: 'Virtual users'
+        type: string
+        default: '25'
+      duration:
+        description: 'Test duration in seconds'
+        type: string
+        default: '120'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-gate
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SCENARIO: ${{ inputs.scenario || 'load' }}
+      USERS: ${{ inputs.users || '25' }}
+      DURATION: ${{ inputs.duration || '120' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Start PEDP stack
+        run: docker compose up -d --build --wait backend
+
+      - name: Build JMeter image
+        run: docker compose --profile jmeter build jmeter
+
+      - name: Run JMeter scenario
+        id: jmeter
+        run: |
+          # Non-zero JMeter exits are reported by the gate, so do not stop here.
+          docker compose --profile jmeter run --rm \
+            -e USERS="$USERS" -e DURATION="$DURATION" \
+            jmeter "$SCENARIO" 2>&1 | tee jmeter-output.log || true
+          RUN_ID=$(sed -n 's/^ *Run ID *: *//p' jmeter-output.log | tail -n 1 | tr -d '\r')
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Captured run id: ${RUN_ID:-<none>}"
+
+      - name: Evaluate performance gate
+        env:
+          RUN_ID: ${{ steps.jmeter.outputs.run_id }}
+        run: node analysis/ci-gate.js --run-id "$RUN_ID" --api http://localhost:3001 --out performance-gate
+
+      - name: Upload gate artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-gate-${{ env.SCENARIO }}-${{ github.run_id }}
+          path: |
+            performance-gate/
+            jmeter-output.log
+            jmeter/results/${{ steps.jmeter.outputs.run_id }}/
+          if-no-files-found: warn
+
+      - name: Stop PEDP stack
+        if: always()
+        run: docker compose down -v

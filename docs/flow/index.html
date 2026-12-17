@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PEDP — End-to-End Architecture &amp; Performance Engineering Flow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #060b16;
+      --mesh: radial-gradient(circle at 12% 4%, rgba(56,189,248,.14), transparent 38%),
+              radial-gradient(circle at 88% 8%, rgba(99,102,241,.14), transparent 40%), #060b16;
+      --surface: rgba(15, 23, 42, 0.9);
+      --elevated: rgba(25, 36, 58, 0.78);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-hi: rgba(56, 189, 248, 0.5);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --indigo: #818cf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --shadow: 0 14px 36px rgba(2, 6, 23, 0.5);
+      --svg-box: #0f172a;
+      --svg-box-alt: #1e293b;
+      --svg-text: #f8fafc;
+      --svg-sub: #94a3b8;
+    }
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --mesh: radial-gradient(circle at 12% 4%, rgba(14,165,233,.09), transparent 40%),
+              radial-gradient(circle at 88% 8%, rgba(99,102,241,.08), transparent 40%), #f1f5f9;
+      --surface: #ffffff;
+      --elevated: #f8fafc;
+      --border: rgba(15, 23, 42, 0.1);
+      --border-hi: rgba(2, 132, 199, 0.5);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --indigo: #4f46e5;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+      --shadow: 0 8px 26px rgba(15, 23, 42, 0.08);
+      --svg-box: #ffffff;
+      --svg-box-alt: #f1f5f9;
+      --svg-text: #0f172a;
+      --svg-sub: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      background: var(--mesh); background-attachment: fixed;
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+    code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 28px 24px 64px; }
+
+    /* Hero */
+    .hero {
+      display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;
+      padding: 24px 28px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 24px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo {
+      width: 48px; height: 48px; border-radius: 13px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px;
+      box-shadow: 0 8px 20px rgba(14,165,233,.32); flex-shrink: 0;
+    }
+    h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 9px;
+      font-size: 12.5px; font-weight: 600; text-decoration: none; cursor: pointer;
+      border: 1px solid var(--border); background: var(--elevated); color: var(--text);
+      transition: transform .15s, border-color .15s;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #4f46e5); color: #fff; border-color: transparent; }
+
+    .sec-head { margin: 32px 0 12px; }
+    .sec-kicker {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent);
+    }
+    .sec-title { margin: 3px 0 0; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+    .sec-desc { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+    /* SVG Diagram Card */
+    .diagram-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px; box-shadow: var(--shadow); overflow-x: auto;
+    }
+    .flow-line {
+      stroke-dasharray: 7 5;
+      animation: dashMove 18s linear infinite;
+    }
+    @keyframes dashMove {
+      to { stroke-dashoffset: -240; }
+    }
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; padding-top: 12px;
+      border-top: 1px solid var(--border); font-size: 12px; color: var(--muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+    /* Interactive 6-Stage Pipeline */
+    .pipeline {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .stage {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 15px 16px; cursor: pointer; transition: all .18s ease; box-shadow: var(--shadow);
+    }
+    .stage:hover, .stage.active {
+      border-color: var(--border-hi); transform: translateY(-2px);
+      background: linear-gradient(180deg, rgba(56,189,248,.12), var(--surface));
+    }
+    .stage-num {
+      display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px;
+      background: rgba(56,189,248,.16); color: var(--accent); font-weight: 800; font-size: 12px; margin-bottom: 8px;
+    }
+    .stage h3 { margin: 0 0 5px; font-size: 14px; font-weight: 700; }
+    .stage p { margin: 0; font-size: 12px; color: var(--muted); }
+
+    /* Rich Inspector */
+    .inspector {
+      background: var(--surface); border: 1px solid var(--border-hi); border-radius: 16px;
+      padding: 22px 24px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 16px;
+    }
+    .inspector-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;
+    }
+    .detail-box {
+      background: var(--elevated); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .detail-box h4 {
+      margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--accent);
+    }
+    .detail-box ul { margin: 0; padding-left: 17px; font-size: 12.8px; color: var(--muted); }
+    .detail-box li { margin-bottom: 5px; }
+    .code-panel {
+      background: #020617; color: #7dd3fc; border: 1px solid var(--border);
+      border-radius: 10px; padding: 13px 15px; font-size: 12px; overflow-x: auto; white-space: pre-wrap;
+    }
+
+    /* 3-Stage Proof Cards */
+    .proof-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .proof-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; box-shadow: var(--shadow); border-top: 4px solid var(--accent);
+    }
+    .proof-card.bad { border-top-color: var(--red); }
+    .proof-card.good { border-top-color: var(--green); }
+    .pill {
+      display: inline-block; padding: 3px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; margin-bottom: 10px;
+      background: rgba(56,189,248,.14); color: var(--accent);
+    }
+    .proof-card.bad .pill { background: rgba(239,68,68,.15); color: var(--red); }
+    .proof-card.good .pill { background: rgba(34,197,94,.15); color: var(--green); }
+    .metric-row {
+      display: flex; justify-content: space-between; padding: 7px 0;
+      border-bottom: 1px solid var(--border); font-size: 13px;
+    }
+    .metric-row:last-child { border-bottom: none; }
+
+    /* Governance Cards */
+    .gov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .gov-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 18px; box-shadow: var(--shadow);
+    }
+    .gov-card h3 { margin: 0 0 6px; font-size: 14.5px; }
+    .gov-card p { margin: 0; font-size: 12.8px; color: var(--muted); }
+
+    .footer { margin-top: 34px; text-align: center; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="brand">
+        <div class="logo">PEDP</div>
+        <div>
+          <h1>Performance Engineering Demo Platform — System &amp; Execution Flow</h1>
+          <p class="sub">
+            Isolated Docker Architecture · 100% Synthetic Data · Apache JMeter 5.6.3 · PostgreSQL 16 · Datadog / Local Fallback · Automated Executive Reporting
+          </p>
+        </div>
+      </div>
+      <div class="actions">
+        <a class="btn btn-primary" href="http://localhost:3000" target="_blank" rel="noreferrer">Open Live Dashboard ↗</a>
+        <a class="btn" href="http://localhost:3001/health" target="_blank" rel="noreferrer">API Health ↗</a>
+        <a class="btn" href="http://localhost:3001/api/metrics" target="_blank" rel="noreferrer">Live Metrics ↗</a>
+        <button class="btn" id="themeBtn" type="button">Light Mode</button>
+      </div>
+    </header>
+
+    <!-- SECTION 1: RICH SVG ARCHITECTURE & DATA-FLOW DIAGRAM -->
+    <div class="sec-head">
+      <div class="sec-kicker">1. System Architecture &amp; Signal Flow Diagram</div>
+      <h2 class="sec-title">How Requests, Telemetry, Bottlenecks, and Executive Reports Move Across PEDP</h2>
+      <p class="sec-desc">
+        Every layer runs inside the isolated <code>pedp-network</code> Docker bridge. Traffic flows left-to-right from load generation into the API/DB tier, while live telemetry and JTL artifacts feed the React Observatory, Datadog, and Automated Report Engine.
+      </p>
+    </div>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 1160 440" width="100%" role="img" aria-label="PEDP End-to-End Architecture and Data Flow Diagram">
+        <defs>
+          <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+          </marker>
+          <marker id="arr-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#818cf8" />
+          </marker>
+          <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e" />
+          </marker>
+          <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+          </marker>
+        </defs>
+
+        <!-- Layer Backgrounds -->
+        <rect x="10" y="12" width="245" height="416" rx="14" fill="rgba(56,189,248,0.05)" stroke="rgba(56,189,248,0.28)" stroke-dasharray="4 4" />
+        <text x="26" y="34" fill="#38bdf8" font-size="11" font-weight="800" letter-spacing="1">1. CONTROL &amp; LOAD LAYER</text>
+
+        <rect x="285" y="12" width="280" height="416" rx="14" fill="rgba(129,140,248,0.05)" stroke="rgba(129,140,248,0.28)" stroke-dasharray="4 4" />
+        <text x="301" y="34" fill="#818cf8" font-size="11" font-weight="800" letter-spacing="1">2. APPLICATION &amp; DATA TIER</text>
+
+        <rect x="595" y="12" width="260" height="416" rx="14" fill="rgba(245,158,11,0.05)" stroke="rgba(245,158,11,0.28)" stroke-dasharray="4 4" />
+        <text x="611" y="34" fill="#f59e0b" font-size="11" font-weight="800" letter-spacing="1">3. OBSERVABILITY &amp; ARTIFACTS</text>
+
+        <rect x="885" y="12" width="265" height="416" rx="14" fill="rgba(34,197,94,0.05)" stroke="rgba(34,197,94,0.28)" stroke-dasharray="4 4" />
+        <text x="901" y="34" fill="#22c55e" font-size="11" font-weight="800" letter-spacing="1">4. ANALYSIS &amp; EXEC OUTPUT</text>
+
+        <!-- Column 1 Nodes -->
+        <rect x="26" y="54" width="213" height="86" rx="11" fill="var(--svg-box)" stroke="#38bdf8" stroke-width="1.6" />
+        <text x="40" y="79" fill="var(--svg-text)" font-size="13" font-weight="700">React Observatory UI</text>
+        <text x="40" y="98" fill="var(--svg-sub)" font-size="11">Nginx :3000 · Live 1.5s HUD</text>
+        <text x="40" y="114" fill="var(--svg-sub)" font-size="11">Configure Apps · Bottleneck Lab</text>
+        <text x="40" y="129" fill="#38bdf8" font-size="10.5" font-family="JetBrains Mono">X-PEDP-Admin-Token</text>
+
+        <rect x="26" y="172" width="213" height="96" rx="11" fill="var(--svg-box)" stroke="#38bdf8" stroke-width="1.6" />
+        <text x="40" y="196" fill="var(--svg-text)" font-size="13" font-weight="700">Apache JMeter 5.6.3</text>
+        <text x="40" y="214" fill="var(--svg-sub)" font-size="11">6 JMX Plans · Synthetic CSVs</text>
+        <text x="40" y="230" fill="var(--svg-sub)" font-size="11">Stress Safety Guard (50→200 VU)</text>
+        <text x="40" y="246" fill="#38bdf8" font-size="10.5" font-family="JetBrains Mono">X-PEDP-Scenario / Run-Id</text>
+
+        <rect x="26" y="302" width="213" height="96" rx="11" fill="var(--svg-box-alt)" stroke="#818cf8" stroke-width="1.4" />
+        <text x="40" y="326" fill="var(--svg-text)" font-size="13" font-weight="700">Custom Target Apps</text>
+        <text x="40" y="344" fill="var(--svg-sub)" font-size="11">Registered via UI (/api/apps)</text>
+        <text x="40" y="360" fill="var(--svg-sub)" font-size="11">Local host.docker.internal or QA</text>
+        <text x="40" y="376" fill="#818cf8" font-size="10.5" font-family="JetBrains Mono">Weighted REST Endpoints</text>
+
+        <!-- Column 2 Nodes -->
+        <rect x="301" y="54" width="248" height="118" rx="11" fill="var(--svg-box)" stroke="#818cf8" stroke-width="1.8" />
+        <text x="316" y="79" fill="var(--svg-text)" font-size="13.5" font-weight="700">Sample Billing REST API</text>
+        <text x="316" y="98" fill="var(--svg-sub)" font-size="11">Node.js 22 + Express (:3001)</text>
+        <text x="316" y="114" fill="var(--svg-sub)" font-size="11">/api/claims · /payments · /reports</text>
+        <text x="316" y="130" fill="var(--svg-sub)" font-size="11">Bottleneck Middleware (OFF default)</text>
+        <text x="316" y="148" fill="#818cf8" font-size="10.5" font-family="JetBrains Mono">dd-trace APM + hot-shots StatsD</text>
+
+        <rect x="301" y="202" width="248" height="96" rx="11" fill="var(--svg-box)" stroke="#818cf8" stroke-width="1.6" />
+        <text x="316" y="226" fill="var(--svg-text)" font-size="13" font-weight="700">PostgreSQL 16 Database</text>
+        <text x="316" y="244" fill="var(--svg-sub)" font-size="11">10,000 Synthetic Claims (CLM-SYN-*)</text>
+        <text x="316" y="260" fill="var(--svg-sub)" font-size="11">5,000 Synthetic Payments (PAY-SYN-*)</text>
+        <text x="316" y="276" fill="#818cf8" font-size="10.5" font-family="JetBrains Mono">8 Toggleable Indexes + EXPLAIN</text>
+
+        <rect x="301" y="324" width="248" height="74" rx="11" fill="var(--svg-box-alt)" stroke="#22c55e" stroke-width="1.4" />
+        <text x="316" y="348" fill="var(--svg-text)" font-size="13" font-weight="700">Financial Report Cache</text>
+        <text x="316" y="366" fill="var(--svg-sub)" font-size="11">Redis 7 (--profile cache) or In-Memory</text>
+        <text x="316" y="382" fill="#22c55e" font-size="10.5" font-family="JetBrains Mono">X-PEDP-Cache: HIT | MISS | BYPASS</text>
+
+        <!-- Column 3 Nodes -->
+        <rect x="611" y="54" width="228" height="104" rx="11" fill="var(--svg-box)" stroke="#f59e0b" stroke-width="1.6" />
+        <text x="626" y="79" fill="var(--svg-text)" font-size="13" font-weight="700">Live Metrics &amp; Ring Buffer</text>
+        <text x="626" y="98" fill="var(--svg-sub)" font-size="11">GET /api/metrics (120 buckets)</text>
+        <text x="626" y="114" fill="var(--svg-sub)" font-size="11">HTTP P90/P95/P99 · CPU · RAM</text>
+        <text x="626" y="130" fill="var(--svg-sub)" font-size="11">DB Pool Active / Idle / Waiting</text>
+        <text x="626" y="146" fill="#f59e0b" font-size="10.5" font-family="JetBrains Mono">100% Measured Telemetry</text>
+
+        <rect x="611" y="184" width="228" height="96" rx="11" fill="var(--svg-box)" stroke="#f59e0b" stroke-width="1.6" />
+        <text x="626" y="208" fill="var(--svg-text)" font-size="13" font-weight="700">JTL &amp; Run Artifacts</text>
+        <text x="626" y="226" fill="var(--svg-sub)" font-size="11">jmeter/results/&lt;runId&gt;/</text>
+        <text x="626" y="242" fill="var(--svg-sub)" font-size="11">results.jtl · run-metadata.json</text>
+        <text x="626" y="258" fill="#f59e0b" font-size="10.5" font-family="JetBrains Mono">Native JMeter HTML Dashboard</text>
+
+        <rect x="611" y="304" width="228" height="94" rx="11" fill="var(--svg-box-alt)" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 3" />
+        <text x="626" y="328" fill="var(--svg-text)" font-size="13" font-weight="700">Datadog Agent (Optional)</text>
+        <text x="626" y="346" fill="var(--svg-sub)" font-size="11">--profile datadog (APM + StatsD)</text>
+        <text x="626" y="362" fill="var(--svg-sub)" font-size="11">14-Widget Dashboard JSON</text>
+        <text x="626" y="378" fill="#f59e0b" font-size="10.5" font-family="JetBrains Mono">Graceful local-fallback default</text>
+
+        <!-- Column 4 Nodes -->
+        <rect x="901" y="54" width="233" height="114" rx="11" fill="var(--svg-box)" stroke="#22c55e" stroke-width="1.8" />
+        <text x="916" y="79" fill="var(--svg-text)" font-size="13" font-weight="700">Automated Analysis Engine</text>
+        <text x="916" y="98" fill="var(--svg-sub)" font-size="11">analysis/analyzer.js</text>
+        <text x="916" y="114" fill="var(--svg-sub)" font-size="11">Configurable SLO Thresholds</text>
+        <text x="916" y="130" fill="var(--svg-sub)" font-size="11">Facts vs. Labeled Hypotheses</text>
+        <text x="916" y="148" fill="#22c55e" font-size="11" font-weight="700" font-family="JetBrains Mono">Verdict: PASS | WARN | FAIL</text>
+
+        <rect x="901" y="196" width="233" height="114" rx="11" fill="var(--svg-box)" stroke="#22c55e" stroke-width="1.6" />
+        <text x="916" y="220" fill="var(--svg-text)" font-size="13" font-weight="700">Executive Report Generator</text>
+        <text x="916" y="238" fill="var(--svg-sub)" font-size="11">analysis/reportGenerator.js</text>
+        <text x="916" y="254" fill="var(--svg-sub)" font-size="11">14-Section Print-Ready HTML</text>
+        <text x="916" y="270" fill="var(--svg-sub)" font-size="11">CI/CD JSON + Spreadsheet CSV</text>
+        <text x="916" y="288" fill="#22c55e" font-size="10.5" font-family="JetBrains Mono">reports/&lt;runId&gt;/ + Live Export</text>
+
+        <rect x="901" y="334" width="233" height="64" rx="11" fill="var(--svg-box-alt)" stroke="#38bdf8" stroke-width="1.4" />
+        <text x="916" y="357" fill="var(--svg-text)" font-size="13" font-weight="700">Before vs. After Delta</text>
+        <text x="916" y="376" fill="var(--svg-sub)" font-size="11">Quantifies % Latency &amp; RPS Gain</text>
+
+        <!-- Arrows -->
+        <line x1="239" y1="96" x2="298" y2="96" stroke="#38bdf8" stroke-width="2" class="flow-line" marker-end="url(#arr-cyan)" />
+        <line x1="239" y1="210" x2="298" y2="136" stroke="#38bdf8" stroke-width="2" class="flow-line" marker-end="url(#arr-cyan)" />
+        <line x1="239" y1="348" x2="298" y2="152" stroke="#818cf8" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#arr-indigo)" />
+
+        <line x1="425" y1="172" x2="425" y2="199" stroke="#818cf8" stroke-width="2" marker-end="url(#arr-indigo)" />
+        <line x1="425" y1="298" x2="425" y2="321" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arr-green)" />
+
+        <line x1="549" y1="102" x2="608" y2="102" stroke="#f59e0b" stroke-width="2" class="flow-line" marker-end="url(#arr-amber)" />
+        <line x1="549" y1="138" x2="608" y2="218" stroke="#f59e0b" stroke-width="1.8" marker-end="url(#arr-amber)" />
+        <line x1="549" y1="158" x2="608" y2="335" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arr-amber)" />
+
+        <line x1="839" y1="106" x2="898" y2="106" stroke="#22c55e" stroke-width="2" class="flow-line" marker-end="url(#arr-green)" />
+        <line x1="839" y1="232" x2="898" y2="232" stroke="#22c55e" stroke-width="2" class="flow-line" marker-end="url(#arr-green)" />
+        <line x1="1018" y1="168" x2="1018" y2="193" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arr-green)" />
+        <line x1="1018" y1="310" x2="1018" y2="331" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr-cyan)" />
+      </svg>
+
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span>HTTP Load &amp; Control Traffic</span>
+        <span class="legend-item"><span class="swatch" style="background:#818cf8"></span>API / PostgreSQL SQL Execution</span>
+        <span class="legend-item"><span class="swatch" style="background:#f59e0b"></span>Live Metrics, JTL &amp; Datadog Telemetry</span>
+        <span class="legend-item"><span class="swatch" style="background:#22c55e"></span>Automated Verdict, Cache &amp; Executive Reports</span>
+      </div>
+    </div>
+
+    <!-- SECTION 2: INTERACTIVE 6-STAGE LIFECYCLE -->
+    <div class="sec-head">
+      <div class="sec-kicker">2. Interactive Step-by-Step Execution Lifecycle</div>
+      <h2 class="sec-title">Click Any Stage Below to Inspect Responsibilities, Safeguards &amp; Commands</h2>
+      <p class="sec-desc">Walk through how a performance engineer or stakeholder runs a complete test cycle from onboarding an application to exporting executive sign-off reports.</p>
+    </div>
+
+    <div class="pipeline" id="pipeline"></div>
+    <div class="inspector" id="inspector"></div>
+
+    <!-- SECTION 3: MEASURED 3-STAGE PROOF -->
+    <div class="sec-head">
+      <div class="sec-kicker">3. Live Bottleneck → Optimization Proof (Directly Measured on PEDP)</div>
+      <h2 class="sec-title">Quantifying Real Engineering Impact: Baseline vs. Degraded vs. Optimized</h2>
+      <p class="sec-desc">Recorded live with Apache JMeter 5.6.3 (20 Virtual Users, 20-second steady load) demonstrating how PEDP surfaces database latency and proves recovery.</p>
+    </div>
+
+    <div class="proof-grid">
+      <div class="proof-card">
+        <span class="pill">STAGE 1 · CLEAN BASELINE</span>
+        <div class="metric-row"><span>System State</span><strong>All 8 PG Indexes Active</strong></div>
+        <div class="metric-row"><span>P95 Response Time</span><strong class="mono">18.0 ms</strong></div>
+        <div class="metric-row"><span>Measured Throughput</span><strong class="mono">63.59 req/s</strong></div>
+        <div class="metric-row"><span>Error Rate</span><strong class="mono">0.00%</strong></div>
+        <div class="metric-row"><span>Automated Verdict</span><strong class="mono" style="color:var(--green)">PASS</strong></div>
+      </div>
+
+      <div class="proof-card bad">
+        <span class="pill">STAGE 2 · CONTROLLED DEGRADATION</span>
+        <div class="metric-row"><span>Injected Fault</span><strong>slowDbQuery = 250ms</strong></div>
+        <div class="metric-row"><span>P95 Response Time</span><strong class="mono" style="color:var(--red)">266.1 ms (+1,378%)</strong></div>
+        <div class="metric-row"><span>Measured Throughput</span><strong class="mono" style="color:var(--red)">28.27 req/s (-55.5%)</strong></div>
+        <div class="metric-row"><span>Error Rate</span><strong class="mono">0.00%</strong></div>
+        <div class="metric-row"><span>Automated Verdict</span><strong class="mono" style="color:var(--red)">FAIL / WARN</strong></div>
+      </div>
+
+      <div class="proof-card good">
+        <span class="pill">STAGE 3 · OPTIMIZED RECOVERY</span>
+        <div class="metric-row"><span>Applied Fix</span><strong>Reset + Indexes + Cache</strong></div>
+        <div class="metric-row"><span>P95 Response Time</span><strong class="mono" style="color:var(--green)">22.1 ms (-91.69%)</strong></div>
+        <div class="metric-row"><span>Measured Throughput</span><strong class="mono" style="color:var(--green)">62.68 req/s (+121.7%)</strong></div>
+        <div class="metric-row"><span>Error Rate</span><strong class="mono">0.00%</strong></div>
+        <div class="metric-row"><span>Automated Verdict</span><strong class="mono" style="color:var(--green)">PASS</strong></div>
+      </div>
+    </div>
+
+    <!-- SECTION 4: SECURITY & GOVERNANCE -->
+    <div class="sec-head">
+      <div class="sec-kicker">4. Enterprise Safety &amp; Governance Guarantees</div>
+      <h2 class="sec-title">Built for Safe Demonstrations and Repeatable Engineering Rigor</h2>
+    </div>
+
+    <div class="gov-grid">
+      <div class="gov-card">
+        <h3>100% Synthetic Data Guarantee</h3>
+        <p>Every claim (<code>CLM-SYN-*</code>), payment (<code>PAY-SYN-*</code>), account, funder, and provider is deterministically fabricated. Zero real patient, client, or production records are ever used.</p>
+      </div>
+      <div class="gov-card">
+        <h3>Admin Auth, Rate Limits &amp; Audit Trail</h3>
+        <p>All mutating execution, app-config, bottleneck, and optimization endpoints require constant-time verified <code>X-PEDP-Admin-Token</code>, rate limiting, singleton locks (HTTP 409), and audit logs.</p>
+      </div>
+      <div class="gov-card">
+        <h3>Evidence vs. Hypothesis Discipline</h3>
+        <p><code>analysis/analyzer.js</code> never fabricates numbers or guesses silently — observed measurements are strictly separated from explicitly labeled root-cause hypotheses and verification steps.</p>
+      </div>
+    </div>
+
+    <div class="footer">
+      PEDP Observatory · Default local admin token: <code>pedp_local_admin_token</code> · Full documentation suite in <code>docs/</code>
+    </div>
+  </div>
+
+  <script>
+    const STAGES = [
+      {
+        num: 1,
+        title: "Configure Target App",
+        short: "Use built-in Billing API or onboard any local/staging REST app from the UI.",
+        what: [
+          "Default built-in target: Sample Billing API (10,000 claims & 5,000 payments in PostgreSQL 16).",
+          "From Dashboard -> Configure Applications, register any new non-production HTTP/HTTPS app with Base URL, Health Path, optional Authorization header, and weighted API endpoints.",
+          "Click Test Connection to verify live reachability and health-check latency before running load."
+        ],
+        controls: [
+          "URL validation enforces http:// or https:// and blocks cloud metadata IPs (169.254.169.254).",
+          "Mutations require X-PEDP-Admin-Token + management rate limiting + audit logging.",
+          "Built-in Sample Billing API is protected from accidental deletion."
+        ],
+        outputs: [
+          "Persisted app profile in reports/app-targets.json",
+          "Instant availability in Test Runner's Target Application dropdown"
+        ],
+        code: "UI  : http://localhost:3000 -> Configure Applications\nAPI : POST /api/apps   |   POST /api/apps/:appId/test-connection\nTip : Use http://host.docker.internal:<port> for apps on your local machine"
+      },
+      {
+        num: 2,
+        title: "Execute Load Test",
+        short: "Launch interactively from Dashboard UI or isolated Apache JMeter 5.6.3.",
+        what: [
+          "6 allowlisted scenarios: smoke, load, stress (4-stage 50->200 VU ramp), spike, endurance (30m soak), and billing-workflow.",
+          "Dashboard Test Execution Manager runs configurable VUs, ramp-up, duration, think time, and workload weights directly without shell access.",
+          "JMeter Docker container runs full non-GUI plans with synthetic CSV datasets and Datadog Backend Listener 1.0.0."
+        ],
+        controls: [
+          "Strict 6-scenario allowlist prevents arbitrary command or plan execution.",
+          "Singleton execution lock returns HTTP 409 if another managed run is already active.",
+          "Stress plan includes a Groovy Safety Threshold Guard that auto-stops on runaway errors/latency."
+        ],
+        outputs: [
+          "Unique timestamped directory: jmeter/results/<runId>/",
+          "results.jtl + run-metadata.json + Native JMeter HTML Dashboard"
+        ],
+        code: "PowerShell: .\\jmeter\\scripts\\run-test.ps1 -Scenario load -Users 25 -Duration 60\nDocker CLI: docker compose --profile jmeter run --rm jmeter billing-workflow -JUSERS=40\nDashboard : Unlock Controls -> Live Test Runner -> Start Interactive Load Test"
+      },
+      {
+        num: 3,
+        title: "Watch Live Telemetry",
+        short: "Real-time 1.5s Live Execution HUD, charts, PostgreSQL pool & Datadog APM.",
+        what: [
+          "While a run is active, PEDP automatically accelerates dashboard polling to 1.5s and pins the glowing Live Execution HUD across every tab.",
+          "Tracks live Active/Target VUs, Completed Requests, Live P95, Error %, Process CPU %, Memory RSS/Heap, and PostgreSQL pool (Active/Idle/Waiting).",
+          "Optional Datadog Agent (--profile datadog) correlates JMeter, Node.js dd-trace APM spans, DogStatsD custom metrics, and PostgreSQL stats."
+        ],
+        controls: [
+          "100% measured telemetry — every chart explicitly labels its data source.",
+          "Graceful local-fallback mode when DD_API_KEY is unset (zero crashes, zero leaked keys).",
+          "One-click Stop Run button in the Live HUD cancels active tests cleanly."
+        ],
+        outputs: [
+          "Live 120-point rolling time-series history via GET /api/metrics",
+          "2-second bucketed JTL time-series charts in Section D"
+        ],
+        code: "GET /health            # DB connectivity & uptime\nGET /api/metrics       # Live HTTP percentiles, CPU, RAM, DB pool, Datadog mode\nGET /api/tests/runs    # Active run progress & completed run history"
+      },
+      {
+        num: 4,
+        title: "Simulate & Optimize",
+        short: "Inject controlled bottlenecks and prove recovery with real DB/Cache fixes.",
+        what: [
+          "5 controlled bottleneck toggles: Slow DB Query (pg_sleep), Artificial Latency + Jitter, Bounded CPU Burn (pbkdf2Sync), Error Injection, and DB Pool Contention.",
+          "Real Optimization 1: Drop or restore all 8 PostgreSQL secondary indexes and inspect live EXPLAIN ANALYZE query plans.",
+          "Real Optimization 2: Enable Financial Report TTL caching (Redis 7 via --profile cache or automatic in-memory TTL fallback) with X-PEDP-Cache HIT/MISS headers."
+        ],
+        controls: [
+          "All 5 simulations are strictly OFF by default on startup.",
+          "Never degrades /health, /api/metrics, /api/tests, or /api/admin.",
+          "Blocked with HTTP 403 in NODE_ENV=production unless ENABLE_BOTTLENECK_SIMULATION=true."
+        ],
+        outputs: [
+          "Live Navbar pulsing alert badge whenever any bottleneck is active",
+          "Live EXPLAIN ANALYZE plans and Cache Hit/Miss counters"
+        ],
+        code: "PUT  /api/admin/bottlenecks              # Enable/configure simulations\nPOST /api/admin/bottlenecks/reset        # Instant clean reset\nPOST /api/admin/optimizations/indexes    # Toggle 8 PG indexes + EXPLAIN ANALYZE\nPOST /api/admin/optimizations/cache      # Toggle Financial Report TTL cache"
+      },
+      {
+        num: 5,
+        title: "Automated Verdict",
+        short: "Threshold-driven PASS / WARN / FAIL engine with zero guesswork.",
+        what: [
+          "Evaluates Avg/P90/P95/P99 latency, error rate spikes, slowest API endpoints, throughput degradation under rising VUs, endurance latency drift, and CPU/Mem/DB pressure.",
+          "Thresholds are configurable live in Dashboard Section E, via query parameters, or via PEDP_THRESHOLD_* environment variables.",
+          "Outputs prioritized optimization recommendations tailored to the observed findings."
+        ],
+        controls: [
+          "Strictly separates Observed Measurements from 'Hypothesis (unverified root cause): ...'.",
+          "Includes concrete Verification Steps (e.g., EXPLAIN ANALYZE, Datadog SQL span filtering) for every finding."
+        ],
+        outputs: [
+          "Structured verdict (PASS / WARN / FAIL) + findings[] + recommendations[]",
+          "Live re-evaluation in Dashboard Section E"
+        ],
+        code: "GET /api/tests/runs/:runId/analysis?p95Ms=500&errorRatePct=1&dbQueryP95Ms=200\nEngine: analysis/analyzer.js"
+      },
+      {
+        num: 6,
+        title: "Executive Reports",
+        short: "14-section HTML, JSON, CSV + Before-vs-After comparison exports.",
+        what: [
+          "Automatically generated after every JMeter CLI execution into reports/<runId>/ and generated on-demand from Dashboard Section F.",
+          "Contains all 14 executive sections: Objective, Environment, Workload, KPIs (Requests, VUs, Avg, P90/P95/P99, Throughput, Errors), API Breakdown, Infra, Bottlenecks, Before/After Comparison, and Recommendations.",
+          "Select any Baseline (Before) and Candidate (After) run in Section F to export a quantified Before-vs-After Comparison Report."
+        ],
+        controls: [
+          "Print/PDF-ready self-contained HTML (zero external asset dependencies).",
+          "Machine-readable JSON (reportVersion: 1.0.0) ready for CI/CD release gates."
+        ],
+        outputs: [
+          "reports/<runId>/executive-report.html",
+          "reports/<runId>/performance-summary.json",
+          "reports/<runId>/endpoint-metrics.csv"
+        ],
+        code: "GET /api/tests/runs/:runId/report?format=html&baseline=<prevRunId>\nGET /api/tests/runs/:runId/report?format=json&download=1\nGET /api/tests/runs/:runId/report?format=csv"
+      }
+    ];
+
+    let activeIdx = 0;
+    const pipelineEl = document.getElementById("pipeline");
+    const inspectorEl = document.getElementById("inspector");
+
+    function render() {
+      pipelineEl.innerHTML = STAGES.map((s, i) => `
+        <div class="stage ${i === activeIdx ? "active" : ""}" data-idx="${i}">
+          <div class="stage-num">${s.num}</div>
+          <h3>${s.title}</h3>
+          <p>${s.short}</p>
+        </div>
+      `).join("");
+
+      const cur = STAGES[activeIdx];
+      inspectorEl.innerHTML = `
+        <div>
+          <h2 style="margin:0 0 4px;font-size:18px;">Stage ${cur.num}: ${cur.title}</h2>
+          <p class="sub" style="margin:0;">${cur.short}</p>
+        </div>
+        <div class="inspector-grid">
+          <div class="detail-box">
+            <h4>What Happens</h4>
+            <ul>${cur.what.map(x => `<li>${x}</li>`).join("")}</ul>
+          </div>
+          <div class="detail-box">
+            <h4>Safety &amp; Engineering Controls</h4>
+            <ul>${cur.controls.map(x => `<li>${x}</li>`).join("")}</ul>
+          </div>
+          <div class="detail-box">
+            <h4>Produced Artifacts &amp; Outputs</h4>
+            <ul>${cur.outputs.map(x => `<li>${x}</li>`).join("")}</ul>
+          </div>
+        </div>
+        <div class="code-panel mono">${cur.code}</div>
+      `;
+
+      pipelineEl.querySelectorAll(".stage").forEach(el => {
+        el.addEventListener("click", () => {
+          activeIdx = Number(el.dataset.idx);
+          render();
+        });
+      });
+    }
+
+    const themeBtn = document.getElementById("themeBtn");
+    themeBtn.addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      themeBtn.textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+    });
+
+    render();
+  </script>
+</body>
+</html>

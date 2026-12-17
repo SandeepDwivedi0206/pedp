@@ -1,0 +1,31 @@
+# =============================================================================
+# PEDP Datadog PostgreSQL Integration Configuration
+# Monitors the isolated synthetic PostgreSQL database (`pedp-postgres`).
+# Credentials are injected from container environment variables at runtime.
+# =============================================================================
+
+init_config:
+
+instances:
+  - host: postgres
+    port: 5432
+    username: "%%env_POSTGRES_USER%%"
+    password: "%%env_POSTGRES_PASSWORD%%"
+    dbname: "%%env_POSTGRES_DB%%"
+    ssl: disable
+    collect_function_metrics: false
+    collect_count_metrics: true
+    collect_activity_metrics: true
+    collect_database_size_metrics: true
+    collect_default_database: false
+    relations:
+      - relation_name: claims
+        schemas:
+          - public
+      - relation_name: payments
+        schemas:
+          - public
+    tags:
+      - environment:performance-demo
+      - application:sample-billing
+      - db_tier:synthetic-postgres

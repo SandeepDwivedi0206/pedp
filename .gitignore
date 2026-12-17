@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+npm-debug.log*
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Generated test artifacts & reports
+jmeter/results/*
+!jmeter/results/.gitkeep
+reports/*
+!reports/.gitkeep
+performance-gate/
+coverage/
+*.jtl
+*.log
+
+# Build outputs
+dist/
+build/
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
